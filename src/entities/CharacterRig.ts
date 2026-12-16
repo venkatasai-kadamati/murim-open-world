@@ -94,9 +94,11 @@ export class CharacterRig {
     });
     const faceMat = new THREE.MeshStandardMaterial({
       map: assets?.pbr.warriorFace ?? null,
+      normalMap: assets?.pbr.warriorFaceNor ?? null,
+      normalScale: new THREE.Vector2(0.75, 0.75),
       color: assets?.pbr.warriorFace ? 0xffffff : p.skinColor,
-      roughness: 0.58,
-      metalness: 0.02,
+      roughness: 0.56,
+      metalness: 0.03,
     });
     const skinMat = new THREE.MeshStandardMaterial({
       color: p.skinColor,
@@ -138,6 +140,12 @@ export class CharacterRig {
     const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.09, 10), trimMat);
     belt.position.y = 0.05;
     this.hips.add(belt);
+
+    if (assets?.models.heroBeltBuckle) {
+      const buckle = new THREE.Mesh(assets.models.heroBeltBuckle, trimMat);
+      buckle.castShadow = true;
+      this.hips.add(buckle);
+    }
 
     // High-poly billowing multi-fold martial war cape (1,932 tris GLB!)
     const capeMat = isBoss
@@ -309,21 +317,15 @@ export class CharacterRig {
       this.head.add(bossGlow);
     }
 
-    // Hair cap + traditional Murim topknot + flowing ribbon (raised slightly to frame sculpted brow cleanly)
-    const hairCap = new THREE.Mesh(
-      new THREE.SphereGeometry(0.156, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
-      hairMat
-    );
-    hairCap.position.set(0, 0.215, -0.008);
-    this.head.add(hairCap);
-
-    // Dark martial hair mantle covering back of skull & nape (eliminates bare skin at back of head)
-    const hairBack = new THREE.Mesh(
-      new THREE.SphereGeometry(0.152, 12, 10, Math.PI * 0.72, Math.PI * 1.56, Math.PI * 0.25, Math.PI * 0.72),
-      hairMat
-    );
-    hairBack.position.set(0, 0.175, -0.014);
-    this.head.add(hairBack);
+    // Hair cap fallback only if procedural sphere skull is used (hero_head_sculpt.glb already includes sculpted hair & sideburns!)
+    if (!assets?.models.heroHead) {
+      const hairCap = new THREE.Mesh(
+        new THREE.SphereGeometry(0.156, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
+        hairMat
+      );
+      hairCap.position.set(0, 0.215, -0.008);
+      this.head.add(hairCap);
+    }
 
     // High dark silk martial neck collar (ling) framing the nape
     const neckCollar = new THREE.Mesh(
@@ -418,10 +420,16 @@ export class CharacterRig {
       knee.position.y = -0.44;
       hip.add(knee);
 
-      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.056, 0.42, 8), bootMat);
-      shin.position.y = -0.21;
-      shin.castShadow = true;
-      knee.add(shin);
+      if (assets?.models.heroBootGreave) {
+        const greave = new THREE.Mesh(assets.models.heroBootGreave, armorMat);
+        greave.castShadow = true;
+        knee.add(greave);
+      } else {
+        const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.056, 0.42, 8), bootMat);
+        shin.position.y = -0.21;
+        shin.castShadow = true;
+        knee.add(shin);
+      }
 
       const foot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.23), bootMat);
       foot.position.set(0, -0.43, 0.05);
@@ -487,12 +495,18 @@ export class CharacterRig {
       this.torso.rotation.x = state.speed * (state.sprinting ? 0.26 : 0.12);
     }
 
-    // Cloth & ribbon physics sway
-    const clothSway = 0.15 + state.speed * 0.55 + Math.sin(elapsed * 5.2) * 0.08;
+    // Dynamic wind-gust cloth, cape ripple & martial breathing secondary motion
+    const windGust = Math.sin(elapsed * 2.1) * 0.06 + Math.sin(elapsed * 5.4) * 0.05;
+    const attackBillow = state.attackType !== 'none' ? Math.sin(state.attackProgress * Math.PI) * 0.34 : 0;
+    const clothSway = 0.14 + state.speed * 0.52 + windGust + attackBillow;
     this.cloakPanel.rotation.x = clothSway;
-    this.sashLeft.rotation.x = -clothSway * 0.4 + Math.sin(elapsed * 4.5) * 0.12;
-    this.sashRight.rotation.x = -clothSway * 0.4 + Math.cos(elapsed * 4.5) * 0.12;
-    this.hairRibbon.rotation.x = 0.2 + state.speed * 0.75 + Math.sin(elapsed * 6.5) * 0.14;
+    this.cloakPanel.rotation.z = Math.sin(elapsed * 3.1) * (0.04 + state.speed * 0.08);
+    this.sashLeft.rotation.x = -clothSway * 0.42 + Math.sin(elapsed * 4.5) * 0.14;
+    this.sashRight.rotation.x = -clothSway * 0.42 + Math.cos(elapsed * 4.5) * 0.14;
+    this.hairRibbon.rotation.x = 0.22 + state.speed * 0.78 + Math.sin(elapsed * 6.5) * 0.16;
+    if (state.speed < 0.05 && state.attackType === 'none') {
+      this.torso.position.y = 0.12 + Math.sin(elapsed * 2.6) * 0.014;
+    }
 
     // Default martial arts arms by weapon stance
     this.rightShoulder.rotation.set(-0.35 - stride * 0.4, 0, -0.18);

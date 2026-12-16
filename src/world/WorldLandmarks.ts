@@ -640,15 +640,56 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
   });
 
   // ===== 3. JADE-MIST MOUNTAIN TEMPLE (NW High Peak, x≈-220, z≈-225) =====
-  // Carved ancient stone courtyard terrace paving
+  // Weathered photogrammetry mossy stone courtyard terrace paving
   const templeFloorMat = stoneMat.clone();
-  templeFloorMat.map = tex.stoneBrick.map.clone();
-  templeFloorMat.map.repeat.set(14, 14);
-  templeFloorMat.map.needsUpdate = true;
+  const templeStoneDiff = (assets?.pbr.stone.map ?? tex.stoneBrick.map).clone();
+  templeStoneDiff.repeat.set(12, 12);
+  templeStoneDiff.needsUpdate = true;
+  const templeStoneNorm = (assets?.pbr.stone.normalMap ?? tex.stoneBrick.normalMap).clone();
+  templeStoneNorm.repeat.set(12, 12);
+  templeStoneNorm.needsUpdate = true;
+  templeFloorMat.map = templeStoneDiff;
+  templeFloorMat.normalMap = templeStoneNorm;
+  templeFloorMat.color.setHex(0x706c64);
   const templeTerrace = new THREE.Mesh(new THREE.CylinderGeometry(38, 41, 1.4, 24), templeFloorMat);
   templeTerrace.position.set(-220, 55.4, -225);
   templeTerrace.receiveShadow = true;
   scene.add(templeTerrace);
+
+  // Sculpted 1,592-tri Ancient Patinated Bronze Dragon-Ear Temple Incense Censers (Xianglu) + glowing ember bed
+  if (assets?.models.xiangluCenser) {
+    const censerBronzeMat = new THREE.MeshStandardMaterial({
+      color: 0x9c763e,
+      map: assets.pbr.metal.map,
+      normalMap: assets.pbr.metal.normalMap,
+      roughness: 0.42,
+      metalness: 0.72,
+    });
+    const emberBedMat = new THREE.MeshStandardMaterial({
+      color: 0xff6e24,
+      emissive: new THREE.Color(0xff4a14),
+      emissiveIntensity: 2.8,
+      roughness: 0.6,
+    });
+    const censerSpots: [number, number, number][] = [
+      [-220, 56.1, -214],
+      [-18.5, getTerrainHeight(-18.5, 25.5), 25.5],
+      [258, 42.1, -214],
+    ];
+    for (const [cx, cy, cz] of censerSpots) {
+      const censer = new THREE.Mesh(assets.models.xiangluCenser, censerBronzeMat);
+      censer.position.set(cx, cy, cz);
+      censer.scale.setScalar(0.66);
+      censer.castShadow = true;
+      censer.receiveShadow = true;
+      scene.add(censer);
+
+      const ember = new THREE.Mesh(new THREE.CircleGeometry(0.32, 12), emberBedMat);
+      ember.rotation.x = -Math.PI / 2;
+      ember.position.set(cx, cy + 0.94, cz);
+      scene.add(ember);
+    }
+  }
 
   // Three ceremonial pilgrimage Paifang gates ascending the mountain road
   buildPaifang(-115, -92, 0.78, 10, lacquerMat);

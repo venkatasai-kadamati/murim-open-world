@@ -17,6 +17,8 @@ import { getWalkableHeight, WATER_Y, WORLD_HALF } from './world/TerrainHeight';
 import { createWorldEnvironment, TimePreset, WorldEnvironmentHandle } from './world/WorldEnvironment';
 import { createWorldFoliage, WorldFoliageHandle } from './world/WorldFoliage';
 import { createWorldLandmarks, WorldLandmarksHandle } from './world/WorldLandmarks';
+import { createWorldWildlife, WorldWildlifeHandle } from './world/WorldWildlife';
+import { DestructiblePropsManager } from './world/DestructibleProps';
 import { CharacterRig } from './entities/CharacterRig';
 import { EnemyManager, EnemyUnit } from './entities/EnemyManager';
 import { CombatVFX } from './combat/CombatVFX';
@@ -34,6 +36,8 @@ export class MurimGame {
   private env: WorldEnvironmentHandle;
   private foliage: WorldFoliageHandle;
   private landmarks: WorldLandmarksHandle;
+  private wildlife: WorldWildlifeHandle;
+  private destructibles: DestructiblePropsManager;
   private enemyManager: EnemyManager;
   private vfx: CombatVFX;
   private input: InputManager;
@@ -176,6 +180,8 @@ export class MurimGame {
     this.env = createWorldEnvironment(this.scene, this.renderer);
     this.foliage = createWorldFoliage(this.scene);
     this.landmarks = createWorldLandmarks(this.scene);
+    this.wildlife = createWorldWildlife(this.scene);
+    this.destructibles = new DestructiblePropsManager(this.scene);
     this.vfx = new CombatVFX(this.scene);
     this.enemyManager = new EnemyManager(this.scene);
     this.input = new InputManager(this.canvas);
@@ -312,14 +318,16 @@ export class MurimGame {
     this.env.update(dt, this.elapsed, this.playerPos);
     this.foliage.update(this.elapsed, this.playerPos);
     this.landmarks.update(this.elapsed);
+    this.wildlife.update(this.elapsed, dt);
+    this.destructibles.update(dt);
     this.vfx.update(dt);
 
     this.composer.render();
   }
 
-  private updateTitleCamera(dt: number): void {
-    // Dramatic hero-framed showcase: hero stands prominently in the upper-center viewport above the select bar
-    this.playerYaw += dt * 0.25;
+  private updateTitleCamera(_dt: number): void {
+    // Dramatic 3/4 front hero portrait: hero faces camera cleanly so sculpted warrior face & armor shine above the select bar
+    this.playerYaw = -0.18 + Math.sin(this.elapsed * 0.42) * 0.22;
     this.playerRig.root.position.copy(this.playerPos);
     this.playerRig.root.rotation.y = this.playerYaw;
     this.playerRig.updateAnimation(this.elapsed, {
@@ -335,14 +343,14 @@ export class MurimGame {
       weapon: this.activeWeapon,
     });
 
-    const camAngle = -0.35 + Math.sin(this.elapsed * 0.16) * 0.18;
+    const camAngle = -0.22 + Math.sin(this.elapsed * 0.16) * 0.12;
     this.camera.position.set(
-      this.playerPos.x + Math.sin(camAngle) * 3.8,
-      this.playerPos.y + 1.45,
-      this.playerPos.z + Math.cos(camAngle) * 3.8
+      this.playerPos.x + Math.sin(camAngle) * 3.15,
+      this.playerPos.y + 1.56,
+      this.playerPos.z + Math.cos(camAngle) * 3.15
     );
-    // Look slightly below the hero so the hero sits cleanly in the upper half of the frame above the UI panel
-    this.camera.lookAt(this.playerPos.x, this.playerPos.y + 0.55, this.playerPos.z);
+    // Look slightly below eye level so the hero portrait sits prominently above the character select panel
+    this.camera.lookAt(this.playerPos.x, this.playerPos.y + 0.78, this.playerPos.z);
   }
 
   private updateGameplay(dt: number): void {
@@ -501,6 +509,18 @@ export class MurimGame {
       if (!this.attackHitDone && this.attackTimer >= this.attackHitTime) {
         this.attackHitDone = true;
         this.performPlayerHitCheck(this.attackType === 'heavy');
+        const hitOrigin = new THREE.Vector3(
+          this.playerPos.x + Math.sin(this.playerYaw) * 1.8,
+          this.playerPos.y + 0.9,
+          this.playerPos.z + Math.cos(this.playerYaw) * 1.8
+        );
+        const broken = this.destructibles.checkHit(hitOrigin, this.attackType === 'heavy' ? 2.6 : 1.9);
+        for (const bp of broken) {
+          this.hp = Math.min(this.maxHp, this.hp + 15);
+          this.qi = Math.min(300, this.qi + 30);
+          this.vfx.spawnSparks(bp, 0xffd28a, 14);
+          this.hud.spawnFloatingText(bp, this.camera, '+30 QI', 'deflect');
+        }
       }
 
       if (this.attackTimer >= this.attackDuration) {

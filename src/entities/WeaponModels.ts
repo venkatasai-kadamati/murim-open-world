@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { WeaponId } from '../types';
+import { getLoadedAssets } from '../assets/AssetLibrary';
 
 export interface WeaponVisualSet {
   rightHand: THREE.Group;
@@ -51,12 +52,26 @@ const qiGlowMat = new THREE.MeshStandardMaterial({
 });
 
 export function buildWeaponVisual(id: WeaponId): WeaponVisualSet {
+  const assets = getLoadedAssets();
   const rightHand = new THREE.Group();
   const leftHand = new THREE.Group();
   let tipOffset = new THREE.Vector3(0, 1.4, 0);
   let baseOffset = new THREE.Vector3(0, 0.2, 0);
 
   if (id === 'sword') {
+    if (assets?.models.weaponJian) {
+      const mesh = new THREE.Mesh(assets.models.weaponJian, steelMat);
+      mesh.scale.setScalar(1.22);
+      mesh.castShadow = true;
+      rightHand.add(mesh);
+      const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.24, 6), crimsonMat);
+      tassel.position.y = -0.32;
+      tassel.rotation.x = Math.PI;
+      rightHand.add(tassel);
+      tipOffset.set(0, 1.48, 0);
+      baseOffset.set(0, 0.22, 0);
+      return { rightHand, leftHand, tipOffset, baseOffset };
+    }
     // Cloud-Edge Jian (double-edged straight sword)
     const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.28, 8), gripMat);
     rightHand.add(hilt);
@@ -98,6 +113,18 @@ export function buildWeaponVisual(id: WeaponId): WeaponVisualSet {
     tipOffset.set(0, 1.56, 0);
     baseOffset.set(0, 0.22, 0);
   } else if (id === 'spear') {
+    if (assets?.models.weaponSpear) {
+      const mesh = new THREE.Mesh(assets.models.weaponSpear, steelMat);
+      mesh.scale.setScalar(1.18);
+      mesh.castShadow = true;
+      rightHand.add(mesh);
+      const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.26, 8), crimsonMat);
+      tassel.position.y = 1.45;
+      rightHand.add(tassel);
+      tipOffset.set(0, 2.22, 0);
+      baseOffset.set(0, 1.32, 0);
+      return { rightHand, leftHand, tipOffset, baseOffset };
+    }
     // Dragon-Pierce Qiang (long polearm spear)
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 2.35, 8), ironwoodMat);
     shaft.position.y = 0.55;
@@ -126,6 +153,15 @@ export function buildWeaponVisual(id: WeaponId): WeaponVisualSet {
     tipOffset.set(0, 2.28, 0);
     baseOffset.set(0, 1.35, 0);
   } else if (id === 'staff') {
+    if (assets?.models.weaponStaff) {
+      const mesh = new THREE.Mesh(assets.models.weaponStaff, bronzeMat);
+      mesh.scale.setScalar(1.12);
+      mesh.castShadow = true;
+      rightHand.add(mesh);
+      tipOffset.set(0, 1.48, 0);
+      baseOffset.set(0, -0.78, 0);
+      return { rightHand, leftHand, tipOffset, baseOffset };
+    }
     // Iron-Ringed Gun (heavy banded martial staff)
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 2.3, 10), ironwoodMat);
     shaft.position.y = 0.35;
@@ -156,6 +192,21 @@ export function buildWeaponVisual(id: WeaponId): WeaponVisualSet {
     tipOffset.set(0, 1.52, 0);
     baseOffset.set(0, -0.78, 0);
   } else if (id === 'dual_sabers') {
+    if (assets?.models.weaponDao) {
+      for (const target of [rightHand, leftHand]) {
+        const mesh = new THREE.Mesh(assets.models.weaponDao, steelMat);
+        mesh.scale.setScalar(1.16);
+        mesh.castShadow = true;
+        target.add(mesh);
+        const cord = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.18, 6), crimsonMat);
+        cord.position.y = -0.22;
+        cord.rotation.x = Math.PI;
+        target.add(cord);
+      }
+      tipOffset.set(0.1, 1.24, 0);
+      baseOffset.set(0, 0.2, 0);
+      return { rightHand, leftHand, tipOffset, baseOffset };
+    }
     // Twin Crimson Dao — mounted in BOTH hands!
     const makeDao = (target: THREE.Group) => {
       const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.028, 0.24, 8), crimsonMat);

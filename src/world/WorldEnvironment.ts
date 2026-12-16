@@ -47,14 +47,15 @@ export function createWorldEnvironment(
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048);
   sunLight.shadow.camera.near = 10;
-  sunLight.shadow.camera.far = 320;
-  const shadowHalf = 74;
+  sunLight.shadow.camera.far = 260;
+  const shadowHalf = 42;
   sunLight.shadow.camera.left = -shadowHalf;
   sunLight.shadow.camera.right = shadowHalf;
   sunLight.shadow.camera.top = shadowHalf;
   sunLight.shadow.camera.bottom = -shadowHalf;
-  sunLight.shadow.bias = -0.0012;
-  sunLight.shadow.normalBias = 0.48;
+  sunLight.shadow.bias = -0.0005;
+  sunLight.shadow.normalBias = 0.06;
+  sunLight.shadow.radius = 4.0;
   scene.add(sunLight);
   scene.add(sunLight.target);
 
