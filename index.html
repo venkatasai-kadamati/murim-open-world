@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Cloud-Split Peaks — Murim Chronicles</title>
+    <link rel="stylesheet" href="/src/styles/main.css" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Title & Character Select Overlay -->
+      <div id="title-screen" class="screen-overlay">
+        <div class="title-vignette"></div>
+        <div class="title-header">
+          <div class="title-seal">武林</div>
+          <div class="title-text-group">
+            <p class="title-eyebrow">ORIGINAL MURIM OPEN WORLD</p>
+            <h1 class="game-title">CLOUD-SPLIT PEAKS</h1>
+            <p class="game-subtitle">CHRONICLES OF THE RIVAL SECTS</p>
+          </div>
+        </div>
+
+        <div class="char-select-panel">
+          <div class="panel-heading">CHOOSE YOUR WANDERER</div>
+          <div id="character-cards" class="character-cards"></div>
+          <div class="starting-weapon-row">
+            <span class="weapon-row-label">STARTING WEAPON <span class="muted">(SWITCH FREELY ANYTIME: 1–5)</span></span>
+            <div id="title-weapon-pills" class="weapon-pills"></div>
+          </div>
+          <div class="title-actions">
+            <button id="btn-enter-world" class="btn-primary">ENTER THE JIANGHU</button>
+          </div>
+          <div class="controls-strip">
+            <span><b>WASD</b> Move</span>
+            <span><b>Mouse</b> Camera</span>
+            <span><b>LMB / RMB</b> Light / Qi Heavy</span>
+            <span><b>Shift</b> Dodge / Sprint</span>
+            <span><b>Space</b> Qinggong Jump</span>
+            <span><b>F</b> Deflect</span>
+            <span><b>1–5 / Wheel</b> Free Weapon Switch</span>
+            <span><b>Tab</b> Lock-On</span>
+            <span><b>Gamepad</b> Supported</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- In-Game HUD -->
+      <div id="hud" class="hud hidden">
+        <!-- Top Compass & Region Banner -->
+        <div class="top-bar">
+          <div class="compass-shell">
+            <div id="compass-track" class="compass-track"></div>
+            <div class="compass-caret">▼</div>
+          </div>
+          <div class="region-readout">
+            <span id="region-name" class="region-name">QINGHE RIVER TOWN</span>
+            <span id="region-sub" class="region-sub">Neutral Valley · Crossroads of the Jianghu</span>
+          </div>
+        </div>
+
+        <!-- Region Discovery Toast -->
+        <div id="region-toast" class="region-toast hidden">
+          <div class="toast-line"></div>
+          <div id="toast-title" class="toast-title"></div>
+          <div id="toast-subtitle" class="toast-subtitle"></div>
+          <div class="toast-line"></div>
+        </div>
+
+        <!-- Boss Health Bar -->
+        <div id="boss-hud" class="boss-hud hidden">
+          <div class="boss-name-row">
+            <span id="boss-title" class="boss-title">IRON-FANG PATRIARCH</span>
+            <span id="boss-subtitle" class="boss-subtitle">Blood-Iron Pavilion Master</span>
+          </div>
+          <div class="boss-hp-track">
+            <div id="boss-hp-delay" class="boss-hp-delay"></div>
+            <div id="boss-hp-fill" class="boss-hp-fill"></div>
+          </div>
+          <div class="boss-posture-track">
+            <div id="boss-posture-fill" class="boss-posture-fill"></div>
+          </div>
+        </div>
+
+        <!-- Lock-on Reticle -->
+        <div id="lock-reticle" class="lock-reticle hidden"></div>
+
+        <!-- Combo / Combat Callout -->
+        <div id="combat-callout" class="combat-callout hidden"></div>
+
+        <!-- Minimap (Top Right) -->
+        <div class="minimap-shell">
+          <canvas id="minimap-canvas" width="164" height="164"></canvas>
+          <div class="minimap-label">MAP</div>
+          <div id="fps-counter" class="fps-counter">60 FPS</div>
+        </div>
+
+        <!-- Bottom-Left Vitals -->
+        <div class="vitals-panel">
+          <div class="char-badge">
+            <span id="hud-char-name" class="hud-char-name">LIN XUAN</span>
+            <span id="hud-char-sect" class="hud-char-sect">Wandering Sword-Scholar</span>
+          </div>
+          <div class="vital-row">
+            <span class="vital-label">HP</span>
+            <div class="bar-track hp-track">
+              <div id="hp-fill" class="bar-fill hp-fill"></div>
+            </div>
+          </div>
+          <div class="vital-row">
+            <span class="vital-label">STM</span>
+            <div class="bar-track stm-track">
+              <div id="stm-fill" class="bar-fill stm-fill"></div>
+            </div>
+          </div>
+          <div class="qi-row">
+            <span class="vital-label">QI</span>
+            <div id="qi-pips" class="qi-pips">
+              <div class="qi-pip"></div>
+              <div class="qi-pip"></div>
+              <div class="qi-pip"></div>
+            </div>
+            <div class="bar-track qi-track">
+              <div id="qi-fill" class="bar-fill qi-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom-Right Weapon Bar -->
+        <div class="weapon-dock">
+          <div class="weapon-dock-header">
+            <span id="active-weapon-name" class="active-weapon-name">CLOUD-EDGE JIAN</span>
+            <span id="active-weapon-style" class="active-weapon-style">Swift Thrust & Qi Arc</span>
+          </div>
+          <div id="weapon-slots" class="weapon-slots"></div>
+          <div class="input-hints" id="input-hints">
+            <span><b>LMB</b> Combo</span>
+            <span><b>RMB</b> Qi Heavy</span>
+            <span><b>F</b> Deflect</span>
+            <span><b>Shift</b> Dodge</span>
+            <span><b>H</b> Help</span>
+          </div>
+        </div>
+
+        <!-- Interaction Prompt -->
+        <div id="interact-prompt" class="interact-prompt hidden">
+          <span class="interact-key">E</span>
+          <span id="interact-text">Speak</span>
+        </div>
+
+        <!-- Dialogue / Lore Banner -->
+        <div id="dialogue-box" class="dialogue-box hidden">
+          <div id="dialogue-speaker" class="dialogue-speaker"></div>
+          <div id="dialogue-text" class="dialogue-text"></div>
+          <div class="dialogue-dismiss">Press E or Click to continue</div>
+        </div>
+
+        <!-- Pointer Lock Hint -->
+        <div id="pointer-hint" class="pointer-hint hidden">
+          Click viewport to lock mouse camera · Press ESC to unlock · H for controls
+        </div>
+
+        <!-- Help / Controls Modal -->
+        <div id="help-modal" class="help-modal hidden">
+          <div class="help-card">
+            <h2>JIANGHU MARTIAL ARTS CONTROLS</h2>
+            <div class="help-grid">
+              <div>
+                <h3>Keyboard & Mouse</h3>
+                <ul>
+                  <li><b>WASD</b> — Move & Strafe</li>
+                  <li><b>Mouse</b> — Orbit Camera (Click to lock)</li>
+                  <li><b>Left Click / J</b> — Light Martial Combo (4-stage)</li>
+                  <li><b>Right Click / K</b> — Heavy Qi Technique</li>
+                  <li><b>Shift</b> — Shadow-Step Dodge (tap) / Sprint (hold)</li>
+                  <li><b>Space</b> — Jump / Double-Jump Qinggong Leap</li>
+                  <li><b>F</b> — Timed Deflect / Parry</li>
+                  <li><b>1–5 / Mouse Wheel / Q</b> — Free Weapon Switch</li>
+                  <li><b>Tab / Middle Click</b> — Lock-On Target</li>
+                  <li><b>E</b> — Interact / Meditate / Heal at Shrine</li>
+                  <li><b>M</b> — Cycle Time of Day (Golden Hour / Mist / Dusk)</li>
+                </ul>
+              </div>
+              <div>
+                <h3>Gamepad / Controller</h3>
+                <ul>
+                  <li><b>Left Stick</b> — Move · <b>Right Stick</b> — Camera</li>
+                  <li><b>X / Square</b> — Light Martial Combo</li>
+                  <li><b>Y / Triangle</b> — Heavy Qi Technique</li>
+                  <li><b>B / Circle</b> — Shadow-Step Dodge / Sprint</li>
+                  <li><b>A / Cross</b> — Qinggong Jump</li>
+                  <li><b>LB / L1</b> — Deflect / Parry</li>
+                  <li><b>RB / R1 or D-Pad</b> — Switch Weapon</li>
+                  <li><b>R3</b> — Lock-On Target</li>
+                </ul>
+              </div>
+            </div>
+            <div class="help-footer">
+              <button id="btn-close-help" class="btn-primary">RESUME</button>
+              <button id="btn-back-title" class="btn-secondary">CHANGE CHARACTER</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Defeat Overlay -->
+      <div id="defeat-overlay" class="defeat-overlay hidden">
+        <div class="defeat-title">FALLEN IN THE JIANGHU</div>
+        <div class="defeat-sub">Your Qi scatters into the mountain mist...</div>
+        <button id="btn-respawn" class="btn-primary">RISE AT QINGHE SHRINE</button>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

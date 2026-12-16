@@ -1,0 +1,417 @@
+import * as THREE from 'three';
+import { CharacterPreset, WeaponId } from '../types';
+import { buildWeaponVisual, WeaponVisualSet } from './WeaponModels';
+
+export interface AnimState {
+  speed: number; // 0..1 normalized run speed
+  sprinting: boolean;
+  airborne: boolean;
+  dodging: boolean;
+  deflecting: boolean;
+  attackType: 'none' | 'light' | 'heavy';
+  comboStep: number; // 0..3
+  attackProgress: number; // 0..1
+  hitRecoil: number; // 0..1
+  weapon: WeaponId;
+}
+
+export class CharacterRig {
+  public readonly root = new THREE.Group();
+  public readonly hips = new THREE.Group();
+  public readonly torso = new THREE.Group();
+  public readonly head = new THREE.Group();
+
+  public readonly leftShoulder = new THREE.Group();
+  public readonly leftElbow = new THREE.Group();
+  public readonly leftHandMount = new THREE.Group();
+
+  public readonly rightShoulder = new THREE.Group();
+  public readonly rightElbow = new THREE.Group();
+  public readonly rightHandMount = new THREE.Group();
+
+  public readonly leftHip = new THREE.Group();
+  public readonly leftKnee = new THREE.Group();
+  public readonly rightHip = new THREE.Group();
+  public readonly rightKnee = new THREE.Group();
+
+  private cloakPanel!: THREE.Mesh;
+  private sashLeft!: THREE.Mesh;
+  private sashRight!: THREE.Mesh;
+  private hairRibbon!: THREE.Mesh;
+  private activeWeaponVisual: WeaponVisualSet | null = null;
+  private currentWeapon: WeaponId = 'sword';
+  private scaleFactor: number;
+
+  constructor(preset: CharacterPreset, scaleFactor = 1.0) {
+    this.scaleFactor = scaleFactor;
+    this.root.scale.setScalar(scaleFactor);
+    this.buildBody(preset);
+    this.equipWeapon('sword');
+  }
+
+  private buildBody(p: CharacterPreset): void {
+    const primaryMat = new THREE.MeshStandardMaterial({
+      color: p.primaryColor,
+      roughness: 0.72,
+      metalness: 0.08,
+    });
+    const secondaryMat = new THREE.MeshStandardMaterial({
+      color: p.secondaryColor,
+      roughness: 0.78,
+      metalness: 0.04,
+    });
+    const trimMat = new THREE.MeshStandardMaterial({
+      color: p.trimColor,
+      roughness: 0.34,
+      metalness: 0.76,
+    });
+    const skinMat = new THREE.MeshStandardMaterial({
+      color: p.skinColor,
+      roughness: 0.65,
+      metalness: 0.02,
+    });
+    const hairMat = new THREE.MeshStandardMaterial({
+      color: p.hairColor,
+      roughness: 0.55,
+      metalness: 0.12,
+    });
+    const bootMat = new THREE.MeshStandardMaterial({
+      color: 0x1a1816,
+      roughness: 0.78,
+    });
+
+    // Hips root at y = 0.96
+    this.hips.position.y = 0.96;
+    this.root.add(this.hips);
+
+    // Belt & ornate jade/gold buckle
+    const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.23, 0.22, 10), primaryMat);
+    pelvis.castShadow = true;
+    this.hips.add(pelvis);
+
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.09, 10), trimMat);
+    belt.position.y = 0.05;
+    this.hips.add(belt);
+
+    // Flowing robe coat-tail & sashes
+    this.cloakPanel = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.68, 0.04), primaryMat);
+    this.cloakPanel.position.set(0, -0.34, -0.18);
+    this.cloakPanel.castShadow = true;
+    this.hips.add(this.cloakPanel);
+
+    this.sashLeft = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.58, 0.03), secondaryMat);
+    this.sashLeft.position.set(-0.18, -0.3, 0.15);
+    this.hips.add(this.sashLeft);
+
+    this.sashRight = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.58, 0.03), secondaryMat);
+    this.sashRight.position.set(0.18, -0.3, 0.15);
+    this.hips.add(this.sashRight);
+
+    // Torso
+    this.torso.position.y = 0.12;
+    this.hips.add(this.torso);
+
+    const chest = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.25 * p.shoulderScale, 0.19, 0.54, 10),
+      primaryMat
+    );
+    chest.position.y = 0.28;
+    chest.scale.set(1.12, 1, 0.78);
+    chest.castShadow = true;
+    this.torso.add(chest);
+
+    // Crossed martial robe lapel
+    const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.44, 0.26), secondaryMat);
+    lapel.position.set(0, 0.28, 0.04);
+    lapel.scale.set(1, 1, 0.75);
+    this.torso.add(lapel);
+
+    // Armored shoulder pauldrons
+    for (const side of [-1, 1]) {
+      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.13 * p.shoulderScale, 8, 6), trimMat);
+      pauldron.scale.set(1.2, 0.65, 1.0);
+      pauldron.position.set(side * 0.28 * p.shoulderScale, 0.5, 0);
+      pauldron.castShadow = true;
+      this.torso.add(pauldron);
+    }
+
+    // Neck & Head
+    this.head.position.y = 0.6;
+    this.torso.add(this.head);
+
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.08, 0.1, 8), skinMat);
+    neck.position.y = 0.04;
+    this.head.add(neck);
+
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.145, 12, 10), skinMat);
+    skull.scale.set(0.92, 1.06, 0.96);
+    skull.position.y = 0.18;
+    skull.castShadow = true;
+    this.head.add(skull);
+
+    // Hair cap + traditional Murim topknot + flowing ribbon
+    const hairCap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.154, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62),
+      hairMat
+    );
+    hairCap.position.y = 0.19;
+    this.head.add(hairCap);
+
+    const topknot = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.11, 8), hairMat);
+    topknot.position.set(0, 0.36, -0.02);
+    this.head.add(topknot);
+
+    const crownPin = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.014, 6, 12), trimMat);
+    crownPin.rotation.x = Math.PI / 2;
+    crownPin.position.set(0, 0.34, -0.02);
+    this.head.add(crownPin);
+
+    this.hairRibbon = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.44, 0.015), trimMat);
+    this.hairRibbon.position.set(0, 0.14, -0.17);
+    this.head.add(this.hairRibbon);
+
+    // Arms (Left & Right)
+    const buildArm = (
+      side: number,
+      shoulder: THREE.Group,
+      elbow: THREE.Group,
+      handMount: THREE.Group
+    ) => {
+      shoulder.position.set(side * 0.3 * p.shoulderScale, 0.48, 0);
+      this.torso.add(shoulder);
+
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.058, 0.32, 8), primaryMat);
+      upper.position.y = -0.16;
+      upper.castShadow = true;
+      shoulder.add(upper);
+
+      elbow.position.y = -0.32;
+      shoulder.add(elbow);
+
+      const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.046, 0.3, 8), secondaryMat);
+      fore.position.y = -0.15;
+      fore.castShadow = true;
+      elbow.add(fore);
+
+      const fist = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), skinMat);
+      fist.position.y = -0.31;
+      elbow.add(fist);
+
+      handMount.position.set(0, -0.31, 0.03);
+      handMount.rotation.x = Math.PI * 0.5;
+      elbow.add(handMount);
+    };
+
+    buildArm(-1, this.leftShoulder, this.leftElbow, this.leftHandMount);
+    buildArm(1, this.rightShoulder, this.rightElbow, this.rightHandMount);
+
+    // Legs (Left & Right)
+    const buildLeg = (side: number, hip: THREE.Group, knee: THREE.Group) => {
+      hip.position.set(side * 0.13, -0.05, 0);
+      this.hips.add(hip);
+
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.072, 0.44, 8), secondaryMat);
+      thigh.position.y = -0.22;
+      thigh.castShadow = true;
+      hip.add(thigh);
+
+      knee.position.y = -0.44;
+      hip.add(knee);
+
+      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.056, 0.42, 8), bootMat);
+      shin.position.y = -0.21;
+      shin.castShadow = true;
+      knee.add(shin);
+
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.23), bootMat);
+      foot.position.set(0, -0.43, 0.05);
+      foot.castShadow = true;
+      knee.add(foot);
+    };
+
+    buildLeg(-1, this.leftHip, this.leftKnee);
+    buildLeg(1, this.rightHip, this.rightKnee);
+  }
+
+  public equipWeapon(weaponId: WeaponId): void {
+    this.currentWeapon = weaponId;
+    if (this.activeWeaponVisual) {
+      this.rightHandMount.remove(this.activeWeaponVisual.rightHand);
+      this.leftHandMount.remove(this.activeWeaponVisual.leftHand);
+    }
+    this.activeWeaponVisual = buildWeaponVisual(weaponId);
+    this.rightHandMount.add(this.activeWeaponVisual.rightHand);
+    this.leftHandMount.add(this.activeWeaponVisual.leftHand);
+  }
+
+  public getWeaponTrailWorldPoints(outTip: THREE.Vector3, outBase: THREE.Vector3): void {
+    if (!this.activeWeaponVisual) {
+      outTip.copy(this.root.position);
+      outBase.copy(this.root.position);
+      return;
+    }
+    this.root.updateMatrixWorld(true);
+    outTip.copy(this.activeWeaponVisual.tipOffset).applyMatrix4(this.rightHandMount.matrixWorld);
+    outBase.copy(this.activeWeaponVisual.baseOffset).applyMatrix4(this.rightHandMount.matrixWorld);
+  }
+
+  public updateAnimation(elapsed: number, state: AnimState): void {
+    const strideFreq = state.sprinting ? 13.0 : 9.2;
+    const stride = state.speed > 0.05 ? Math.sin(elapsed * strideFreq) * state.speed : 0;
+    const breathe = Math.sin(elapsed * 2.4) * 0.03;
+
+    // Reset base transforms
+    this.hips.position.y = 0.96 + Math.abs(stride) * 0.045 + breathe * 0.5;
+    this.torso.rotation.set(0, 0, 0);
+    this.head.rotation.set(0, 0, 0);
+
+    // Legs locomotion
+    if (state.airborne) {
+      this.leftHip.rotation.x = -0.55;
+      this.leftKnee.rotation.x = 0.95;
+      this.rightHip.rotation.x = 0.25;
+      this.rightKnee.rotation.x = 0.5;
+    } else if (state.dodging) {
+      this.hips.position.y = 0.78;
+      this.torso.rotation.x = 0.45;
+      this.leftHip.rotation.x = -0.7;
+      this.rightHip.rotation.x = 0.5;
+      this.leftKnee.rotation.x = 0.8;
+      this.rightKnee.rotation.x = 0.6;
+    } else {
+      const legAmp = state.sprinting ? 0.95 : 0.68;
+      this.leftHip.rotation.x = stride * legAmp;
+      this.rightHip.rotation.x = -stride * legAmp;
+      this.leftKnee.rotation.x = Math.max(0, -stride * 0.85);
+      this.rightKnee.rotation.x = Math.max(0, stride * 0.85);
+      this.torso.rotation.x = state.speed * (state.sprinting ? 0.26 : 0.12);
+    }
+
+    // Cloth & ribbon physics sway
+    const clothSway = 0.15 + state.speed * 0.55 + Math.sin(elapsed * 5.2) * 0.08;
+    this.cloakPanel.rotation.x = clothSway;
+    this.sashLeft.rotation.x = -clothSway * 0.4 + Math.sin(elapsed * 4.5) * 0.12;
+    this.sashRight.rotation.x = -clothSway * 0.4 + Math.cos(elapsed * 4.5) * 0.12;
+    this.hairRibbon.rotation.x = 0.2 + state.speed * 0.75 + Math.sin(elapsed * 6.5) * 0.14;
+
+    // Default martial arts arms by weapon stance
+    this.rightShoulder.rotation.set(-0.35 - stride * 0.4, 0, -0.18);
+    this.rightElbow.rotation.set(-0.55, 0, 0);
+    this.leftShoulder.rotation.set(-0.2 + stride * 0.4, 0, 0.2);
+    this.leftElbow.rotation.set(-0.45, 0, 0);
+
+    if (state.weapon === 'spear' || state.weapon === 'staff') {
+      this.rightShoulder.rotation.set(-0.55, 0.2, -0.25);
+      this.rightElbow.rotation.set(-0.7, 0, 0);
+      this.leftShoulder.rotation.set(-0.65, -0.35, 0.35);
+      this.leftElbow.rotation.set(-0.8, 0, 0);
+    } else if (state.weapon === 'fists') {
+      this.rightShoulder.rotation.set(-0.85, -0.25, -0.2);
+      this.rightElbow.rotation.set(-1.15, 0, 0);
+      this.leftShoulder.rotation.set(-0.75, 0.25, 0.2);
+      this.leftElbow.rotation.set(-1.1, 0, 0);
+    }
+
+    // Deflect / Parry guard pose
+    if (state.deflecting) {
+      this.torso.rotation.y = -0.35;
+      this.rightShoulder.rotation.set(-1.35, 0.45, -0.4);
+      this.rightElbow.rotation.set(-1.05, 0, 0);
+      this.leftShoulder.rotation.set(-1.1, -0.4, 0.35);
+      this.leftElbow.rotation.set(-0.9, 0, 0);
+    }
+
+    // Martial Arts Attack Kinematics (4-Stage Light Combos + Heavy Qi Techniques)
+    if (state.attackType !== 'none') {
+      const p = state.attackProgress;
+      const swing = Math.sin(Math.min(1, p * 1.15) * Math.PI);
+      const ease = p < 0.45 ? p / 0.45 : 1 - (p - 0.45) / 0.55;
+
+      if (state.attackType === 'heavy') {
+        // Dramatic Qi-infused heavy slam / spin-slash
+        this.torso.rotation.y = -1.2 + p * 3.0;
+        this.torso.rotation.x = 0.32 * swing;
+        this.rightShoulder.rotation.set(-2.3 + p * 2.9, 0.4, -0.5 * swing);
+        this.rightElbow.rotation.set(-0.25, 0, 0);
+        this.leftShoulder.rotation.set(-1.6 + p * 1.9, -0.5, 0.55);
+        this.leftElbow.rotation.set(-0.5, 0, 0);
+      } else {
+        const step = state.comboStep % 4;
+        if (state.weapon === 'fists') {
+          // Rapid alternating palm strikes + spinning kick on step 3
+          if (step === 0 || step === 2) {
+            this.torso.rotation.y = -0.7 + ease * 1.4;
+            this.rightShoulder.rotation.set(-1.55 * ease - 0.3, 0, -0.1);
+            this.rightElbow.rotation.set(-0.15, 0, 0);
+          } else if (step === 1) {
+            this.torso.rotation.y = 0.7 - ease * 1.4;
+            this.leftShoulder.rotation.set(-1.55 * ease - 0.3, 0, 0.1);
+            this.leftElbow.rotation.set(-0.15, 0, 0);
+          } else {
+            this.torso.rotation.y = p * Math.PI * 2;
+            this.rightHip.rotation.x = -1.4 * swing;
+            this.rightKnee.rotation.x = 0.15;
+          }
+        } else if (state.weapon === 'dual_sabers') {
+          if (step === 0) {
+            this.torso.rotation.y = -0.9 + p * 2.1;
+            this.rightShoulder.rotation.set(-1.4, -0.8 + p * 2.0, -0.4);
+          } else if (step === 1) {
+            this.torso.rotation.y = 0.9 - p * 2.1;
+            this.leftShoulder.rotation.set(-1.4, 0.8 - p * 2.0, 0.4);
+          } else if (step === 2) {
+            // Twin scissor cross slash
+            this.torso.rotation.x = 0.25 * swing;
+            this.rightShoulder.rotation.set(-1.6, 1.0 - p * 2.2, -0.5);
+            this.leftShoulder.rotation.set(-1.6, -1.0 + p * 2.2, 0.5);
+          } else {
+            this.torso.rotation.y = p * Math.PI * 2;
+            this.rightShoulder.rotation.set(-1.45, 0, -1.2);
+            this.leftShoulder.rotation.set(-1.45, 0, 1.2);
+          }
+        } else if (state.weapon === 'spear') {
+          if (step === 0 || step === 2) {
+            // Forward piercing lunge
+            this.torso.rotation.y = -0.45 + ease * 0.65;
+            this.torso.rotation.x = 0.24 * swing;
+            this.rightShoulder.rotation.set(-1.55, 0.1, -0.15);
+            this.rightElbow.rotation.set(-0.15, 0, 0);
+          } else if (step === 1) {
+            // Wide horizontal sweep
+            this.torso.rotation.y = -1.2 + p * 2.6;
+            this.rightShoulder.rotation.set(-1.35, -0.6 + p * 1.8, -0.6);
+          } else {
+            // 360 dragon-whirlwind spin
+            this.torso.rotation.y = p * Math.PI * 2;
+            this.rightShoulder.rotation.set(-1.4, 0, -0.95);
+          }
+        } else {
+          // Sword & Staff flowing 4-stage arc combos
+          if (step === 0) {
+            this.torso.rotation.y = -0.95 + p * 2.2;
+            this.rightShoulder.rotation.set(-1.5, -0.9 + p * 2.2, -0.4);
+            this.rightElbow.rotation.set(-0.2, 0, 0);
+          } else if (step === 1) {
+            this.torso.rotation.y = 0.95 - p * 2.2;
+            this.rightShoulder.rotation.set(-1.3, 1.1 - p * 2.3, -0.2);
+            this.rightElbow.rotation.set(-0.2, 0, 0);
+          } else if (step === 2) {
+            this.torso.rotation.x = 0.22 * swing;
+            this.rightShoulder.rotation.set(-2.2 + p * 2.5, 0.1, -0.2);
+            this.rightElbow.rotation.set(-0.15, 0, 0);
+          } else {
+            this.torso.rotation.y = p * Math.PI * 2;
+            this.rightShoulder.rotation.set(-1.55, 0.2, -0.85);
+            this.rightElbow.rotation.set(-0.1, 0, 0);
+          }
+        }
+      }
+    }
+
+    // Hit recoil stagger
+    if (state.hitRecoil > 0) {
+      this.torso.rotation.x -= state.hitRecoil * 0.45;
+      this.head.rotation.x -= state.hitRecoil * 0.35;
+    }
+  }
+}

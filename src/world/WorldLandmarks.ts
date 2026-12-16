@@ -1,0 +1,669 @@
+import * as THREE from 'three';
+import {
+  getTerrainHeight,
+  WORLD_BRIDGES,
+  WATER_Y,
+  getRiverCenterX,
+} from './TerrainHeight';
+import { getTextureLibrary } from '../textures/ProceduralTextures';
+import { Interactable } from '../types';
+
+export interface WorldLandmarksHandle {
+  interactables: Interactable[];
+  update: (elapsed: number) => void;
+}
+
+export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
+  const tex = getTextureLibrary();
+  const interactables: Interactable[] = [];
+  const animatedBanners: THREE.Mesh[] = [];
+  const animatedFlames: { mesh: THREE.Mesh; light?: THREE.PointLight; baseY: number; phase: number }[] = [];
+  const bobbingBoats: { group: THREE.Group; baseY: number; phase: number }[] = [];
+
+  // Shared PBR Architectural Materials
+  const stoneMat = new THREE.MeshStandardMaterial({
+    map: tex.stoneBrick.map,
+    normalMap: tex.stoneBrick.normalMap,
+    roughnessMap: tex.stoneBrick.roughnessMap,
+    roughness: 0.85,
+    metalness: 0.05,
+  });
+
+  const darkStoneMat = new THREE.MeshStandardMaterial({
+    map: tex.cliffRock.map,
+    normalMap: tex.cliffRock.normalMap,
+    roughnessMap: tex.cliffRock.roughnessMap,
+    color: 0x625a56,
+    roughness: 0.88,
+    metalness: 0.08,
+  });
+
+  const woodMat = new THREE.MeshStandardMaterial({
+    map: tex.darkWood.map,
+    normalMap: tex.darkWood.normalMap,
+    roughnessMap: tex.darkWood.roughnessMap,
+    roughness: 0.78,
+    metalness: 0.04,
+  });
+
+  const lacquerMat = new THREE.MeshStandardMaterial({
+    map: tex.redLacquer.map,
+    normalMap: tex.redLacquer.normalMap,
+    roughnessMap: tex.redLacquer.roughnessMap,
+    roughness: 0.42,
+    metalness: 0.08,
+  });
+
+  const plasterMat = new THREE.MeshStandardMaterial({
+    map: tex.plasterWall.map,
+    normalMap: tex.plasterWall.normalMap,
+    roughnessMap: tex.plasterWall.roughnessMap,
+    roughness: 0.9,
+  });
+
+  const roofMat = new THREE.MeshStandardMaterial({
+    map: tex.slateRoof.map,
+    normalMap: tex.slateRoof.normalMap,
+    roughnessMap: tex.slateRoof.roughnessMap,
+    roughness: 0.62,
+    metalness: 0.14,
+  });
+
+  const goldRoofMat = new THREE.MeshStandardMaterial({
+    map: tex.slateRoof.map,
+    normalMap: tex.slateRoof.normalMap,
+    color: 0xd4a44a,
+    roughness: 0.36,
+    metalness: 0.58,
+  });
+
+  const bronzeMat = new THREE.MeshStandardMaterial({
+    color: 0x8d6c3e,
+    roughness: 0.38,
+    metalness: 0.78,
+  });
+
+  const lanternMat = new THREE.MeshStandardMaterial({
+    color: 0xffd28a,
+    emissive: new THREE.Color(0xff7b28),
+    emissiveIntensity: 2.2,
+    roughness: 0.4,
+  });
+
+  const flameMat = new THREE.MeshBasicMaterial({
+    color: 0xffaa3b,
+    transparent: true,
+    opacity: 0.9,
+  });
+
+  // ===== Helper: Curved-Eave Chinese Roof Tier =====
+  function buildCurvedRoof(width: number, depth: number, height: number, mat: THREE.Material): THREE.Group {
+    const g = new THREE.Group();
+    // Main sloped hip roof
+    const mainGeo = new THREE.ConeGeometry(Math.max(width, depth) * 0.74, height, 4);
+    mainGeo.rotateY(Math.PI / 4);
+    mainGeo.scale(width / Math.max(width, depth), 1, depth / Math.max(width, depth));
+    const main = new THREE.Mesh(mainGeo, mat);
+    main.position.y = height * 0.5;
+    main.castShadow = true;
+    main.receiveShadow = true;
+    g.add(main);
+
+    // Swept eaves overhang rim
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(width * 1.12, 0.24, depth * 1.12), woodMat);
+    rim.position.y = 0.08;
+    rim.castShadow = true;
+    g.add(rim);
+
+    // Upturned corner horn tips (iconic Jianghu eaves)
+    const corners: [number, number][] = [
+      [-width * 0.56, -depth * 0.56],
+      [width * 0.56, -depth * 0.56],
+      [-width * 0.56, depth * 0.56],
+      [width * 0.56, depth * 0.56],
+    ];
+    for (const [cx, cz] of corners) {
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.15, 4), mat);
+      tip.position.set(cx, 0.45, cz);
+      tip.rotation.z = cx > 0 ? -0.55 : 0.55;
+      tip.rotation.x = cz > 0 ? 0.55 : -0.55;
+      g.add(tip);
+    }
+
+    // Ridge beam
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(width * 0.52, 0.34, 0.36), bronzeMat);
+    ridge.position.y = height + 0.08;
+    g.add(ridge);
+
+    return g;
+  }
+
+  // ===== Helper: Murim Building / Pavilion / Inn =====
+  function buildMurimHall(opts: {
+    x: number;
+    z: number;
+    yaw?: number;
+    width: number;
+    depth: number;
+    stories: number;
+    pillarMat?: THREE.Material;
+    roofMaterial?: THREE.Material;
+    walled?: boolean;
+    lanterns?: boolean;
+    yOverride?: number;
+  }): THREE.Group {
+    const g = new THREE.Group();
+    const y = opts.yOverride ?? getTerrainHeight(opts.x, opts.z);
+    g.position.set(opts.x, y, opts.z);
+    g.rotation.y = opts.yaw ?? 0;
+
+    // Stone foundation plinth extending down into slope so buildings never float
+    const plinth = new THREE.Mesh(
+      new THREE.BoxGeometry(opts.width + 1.8, 3.6, opts.depth + 1.8),
+      stoneMat
+    );
+    plinth.position.y = -1.1;
+    plinth.receiveShadow = true;
+    plinth.castShadow = true;
+    g.add(plinth);
+
+    const pMat = opts.pillarMat ?? lacquerMat;
+    const rMat = opts.roofMaterial ?? roofMat;
+    const floorH = 4.2;
+
+    for (let s = 0; s < opts.stories; s++) {
+      const shrink = Math.pow(0.84, s);
+      const w = opts.width * shrink;
+      const d = opts.depth * shrink;
+      const baseY = 0.7 + s * floorH;
+
+      if (opts.walled !== false) {
+        const wall = new THREE.Mesh(
+          new THREE.BoxGeometry(w - 0.5, floorH - 0.2, d - 0.5),
+          s === 0 ? plasterMat : woodMat
+        );
+        wall.position.y = baseY + floorH * 0.5;
+        wall.castShadow = true;
+        wall.receiveShadow = true;
+        g.add(wall);
+
+        // Dark timber door frame on front
+        if (s === 0) {
+          const door = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.1, 0.35), woodMat);
+          door.position.set(0, baseY + 1.55, d * 0.5 - 0.16);
+          g.add(door);
+          // Warm interior window glow strips
+          const win = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 1.1, 0.12), lanternMat);
+          win.position.set(0, baseY + 2.4, d * 0.5 - 0.2);
+          g.add(win);
+        }
+      }
+
+      // Perimeter pillars
+      const pxCount = Math.max(2, Math.round(w / 4));
+      for (let ix = 0; ix < pxCount; ix++) {
+        const px = -w * 0.5 + (ix / (pxCount - 1)) * w;
+        for (const pz of [-d * 0.5, d * 0.5]) {
+          const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, floorH, 8), pMat);
+          pillar.position.set(px, baseY + floorH * 0.5, pz);
+          pillar.castShadow = true;
+          g.add(pillar);
+        }
+      }
+
+      // Curved roof tier
+      const roof = buildCurvedRoof(w + 1.6, d + 1.6, s === opts.stories - 1 ? 3.4 : 2.1, rMat);
+      roof.position.y = baseY + floorH;
+      g.add(roof);
+
+      // Hanging glowing paper lanterns on first story front corners
+      if (opts.lanterns && s === 0) {
+        for (const sx of [-1, 1]) {
+          const lx = sx * (w * 0.5 + 0.5);
+          const lz = d * 0.5 + 0.55;
+          const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), lanternMat);
+          lantern.scale.set(0.85, 1.25, 0.85);
+          lantern.position.set(lx, baseY + floorH - 0.65, lz);
+          g.add(lantern);
+        }
+        const pt = new THREE.PointLight(0xff9b42, 14, 22, 1.8);
+        pt.position.set(0, baseY + floorH - 0.5, d * 0.5 + 2.2);
+        g.add(pt);
+      }
+    }
+
+    // Golden lotus spire finial on top
+    const topY = 0.7 + opts.stories * floorH + 3.4;
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(0.24, 2.2, 8), bronzeMat);
+    spire.position.y = topY + 1.0;
+    g.add(spire);
+
+    scene.add(g);
+    return g;
+  }
+
+  // ===== Helper: Paifang (Traditional Murim Archway Gate) =====
+  function buildPaifang(x: number, z: number, yaw: number, width = 10, pillarMat: THREE.Material = lacquerMat): void {
+    const g = new THREE.Group();
+    const y = getTerrainHeight(x, z);
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+
+    const h = 7.4;
+    for (const sx of [-width * 0.5, -width * 0.22, width * 0.22, width * 0.5]) {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, h + 1.6, 8), pillarMat);
+      p.position.set(sx, h * 0.5 - 0.8, 0);
+      p.castShadow = true;
+      g.add(p);
+
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.2, 0.95), stoneMat);
+      base.position.set(sx, 0.3, 0);
+      g.add(base);
+    }
+
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(width + 1.8, 0.85, 0.7), pillarMat);
+    lintel.position.y = h - 0.9;
+    lintel.castShadow = true;
+    g.add(lintel);
+
+    const plaque = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.2, 0.3), bronzeMat);
+    plaque.position.y = h - 0.1;
+    g.add(plaque);
+
+    const roof = buildCurvedRoof(width + 2.4, 2.8, 2.1, roofMat);
+    roof.position.y = h + 0.15;
+    g.add(roof);
+
+    scene.add(g);
+  }
+
+  // ===== Helper: Bronze Incense / Fire Brazier =====
+  function buildBrazier(x: number, z: number, withLight = false, yOverride?: number): void {
+    const g = new THREE.Group();
+    const y = yOverride ?? getTerrainHeight(x, z);
+    g.position.set(x, y, z);
+
+    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.85, 1.25, 8), bronzeMat);
+    stand.position.y = 0.62;
+    stand.castShadow = true;
+    g.add(stand);
+
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.5, 0.65, 10), bronzeMat);
+    bowl.position.y = 1.45;
+    g.add(bowl);
+
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.2, 6), flameMat);
+    flame.position.y = 2.15;
+    g.add(flame);
+
+    let light: THREE.PointLight | undefined;
+    if (withLight) {
+      light = new THREE.PointLight(0xff7d2b, 18, 24, 1.7);
+      light.position.y = 2.5;
+      g.add(light);
+    }
+
+    animatedFlames.push({ mesh: flame, light, baseY: 2.15, phase: x * 0.3 + z * 0.2 });
+    scene.add(g);
+  }
+
+  // ===== Helper: Sect Banner Pole =====
+  function buildBanner(x: number, z: number, colorHex: number, yaw = 0, yOverride?: number): void {
+    const g = new THREE.Group();
+    const y = yOverride ?? getTerrainHeight(x, z);
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 7.2, 6), woodMat);
+    pole.position.y = 3.6;
+    pole.castShadow = true;
+    g.add(pole);
+
+    const cross = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.1), bronzeMat);
+    cross.position.set(0.65, 6.7, 0);
+    g.add(cross);
+
+    const clothMat = new THREE.MeshStandardMaterial({
+      color: colorHex,
+      roughness: 0.78,
+      side: THREE.DoubleSide,
+    });
+    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 3.6, 2, 6), clothMat);
+    cloth.position.set(0.75, 4.85, 0);
+    cloth.castShadow = true;
+    cloth.userData.phase = x * 0.17 + z * 0.13;
+    g.add(cloth);
+    animatedBanners.push(cloth);
+
+    scene.add(g);
+  }
+
+  // ===== 1. Arched Stone Bridges over the Jade River =====
+  for (const b of WORLD_BRIDGES) {
+    const g = new THREE.Group();
+    g.position.set(b.x, 0, b.z);
+    g.rotation.y = b.yaw;
+
+    const segs = 14;
+    const segLen = b.length / segs;
+    for (let i = 0; i < segs; i++) {
+      const lx = -b.length * 0.5 + (i + 0.5) * segLen;
+      const t = lx / (b.length * 0.5);
+      const archY = b.deckY + Math.cos(t * Math.PI * 0.5) * b.archHeight;
+      const nextT = (lx + segLen * 0.5) / (b.length * 0.5);
+      const prevT = (lx - segLen * 0.5) / (b.length * 0.5);
+      const slope =
+        (Math.cos(nextT * Math.PI * 0.5) - Math.cos(prevT * Math.PI * 0.5)) *
+        b.archHeight /
+        segLen;
+
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.3, 0.9, b.width), stoneMat);
+      deck.position.set(lx, archY - 0.45, 0);
+      deck.rotation.z = Math.atan(slope);
+      deck.receiveShadow = true;
+      deck.castShadow = true;
+      g.add(deck);
+
+      // Carved stone balustrades on both sides
+      for (const side of [-1, 1]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.2, 0.85, 0.38), stoneMat);
+        rail.position.set(lx, archY + 0.42, side * (b.width * 0.5 - 0.2));
+        rail.rotation.z = Math.atan(slope);
+        rail.castShadow = true;
+        g.add(rail);
+
+        if (i % 3 === 0) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.35, 0.45), stoneMat);
+          post.position.set(lx, archY + 0.65, side * (b.width * 0.5 - 0.2));
+          g.add(post);
+        }
+      }
+    }
+
+    // Bridge support piers into river bed
+    for (const px of [-b.length * 0.28, b.length * 0.28]) {
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(2.6, 12, b.width - 0.4), stoneMat);
+      pier.position.set(px, b.deckY - 4.5, 0);
+      pier.castShadow = true;
+      g.add(pier);
+    }
+
+    scene.add(g);
+  }
+
+  // ===== 2. QINGHE RIVER TOWN (Center-South Valley, x≈0, z≈45) =====
+  // Drunken Crane Inn (2-story riverside tavern)
+  buildMurimHall({ x: -34, z: 32, yaw: 0.42, width: 15, depth: 11, stories: 2, lanterns: true });
+  // Merchant Tea House
+  buildMurimHall({ x: -38, z: 62, yaw: 0.65, width: 11, depth: 9, stories: 1, lanterns: true });
+  // East Bank Silk Hall
+  buildMurimHall({ x: 46, z: 36, yaw: -0.55, width: 13, depth: 10, stories: 2, lanterns: true });
+  // East Bank Smithy & Armory
+  buildMurimHall({ x: 48, z: 68, yaw: -0.7, width: 10, depth: 8, stories: 1, pillarMat: woodMat, lanterns: true });
+  // Town Welcome Paifang Gate
+  buildPaifang(-16, 12, 0.35, 11);
+
+  // Leitai (Raised Stone Martial Arts Arena in Qinghe Courtyard)
+  const arenaX = -18;
+  const arenaZ = 56;
+  const arenaY = getTerrainHeight(arenaX, arenaZ);
+  const arenaStage = new THREE.Mesh(new THREE.BoxGeometry(16, 1.8, 16), stoneMat);
+  arenaStage.position.set(arenaX, arenaY + 0.3, arenaZ);
+  arenaStage.receiveShadow = true;
+  arenaStage.castShadow = true;
+  scene.add(arenaStage);
+  for (const [bx, bz] of [
+    [arenaX - 7.5, arenaZ - 7.5],
+    [arenaX + 7.5, arenaZ - 7.5],
+    [arenaX - 7.5, arenaZ + 7.5],
+    [arenaX + 7.5, arenaZ + 7.5],
+  ]) {
+    buildBanner(bx, bz, 0x9b2d24, 0, arenaY + 1.2);
+  }
+  buildBrazier(arenaX - 9.2, arenaZ, true);
+  buildBrazier(arenaX + 9.2, arenaZ, false);
+
+  // River Docks & Moored Sampan Boats
+  for (const boatZ of [18, 62, 118]) {
+    const rc = getRiverCenterX(boatZ);
+    const boat = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.7, 6.8), woodMat);
+    hull.castShadow = true;
+    boat.add(hull);
+    const canopy = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.15, 1.15, 2.8, 8, 1, true, 0, Math.PI),
+      plasterMat
+    );
+    canopy.rotation.z = Math.PI / 2;
+    canopy.rotation.y = Math.PI / 2;
+    canopy.position.set(0, 0.5, -0.4);
+    boat.add(canopy);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 6), lanternMat);
+    lamp.position.set(0, 1.05, 2.7);
+    boat.add(lamp);
+
+    boat.position.set(rc - 6, WATER_Y + 0.15, boatZ);
+    boat.rotation.y = 0.35 + boatZ * 0.01;
+    scene.add(boat);
+    bobbingBoats.push({ group: boat, baseY: WATER_Y + 0.15, phase: boatZ * 0.2 });
+  }
+
+  // Qinghe Shrine (Rest & Full Heal point near spawn)
+  const townShrineX = -10;
+  const townShrineZ = 28;
+  buildBrazier(townShrineX, townShrineZ, true);
+  interactables.push({
+    id: 'qinghe_shrine',
+    label: 'Meditate at Qinghe Incense Shrine (Restore HP & Qi)',
+    x: townShrineX,
+    y: getTerrainHeight(townShrineX, townShrineZ),
+    z: townShrineZ,
+    radius: 4.5,
+    kind: 'shrine',
+  });
+
+  // Elder Shen NPC at Qinghe Courtyard
+  interactables.push({
+    id: 'elder_shen',
+    label: 'Speak with Elder Shen (Jianghu Chronicler)',
+    speaker: 'ELDER SHEN — QINGHE CHRONICLES',
+    lines: [
+      'Three forces divide these Cloud-Split Peaks: the Azure Cloud Orthodoxy atop Jade-Mist Temple to the northwest, and the ruthless Blood-Iron Pavilion entrenched in Chisha Gorge to the northeast.',
+      'A true wanderer is never bound to one blade. Switch freely between Sword, Spear, Staff, Dual Sabers, and Bare Fists at any instant (keys 1–5) to break any sect posture.',
+      'If you seek the hardest trial, cross the northern gorge bridge and challenge the Iron-Fang Patriarch inside Iron-Blood Fortress.',
+    ],
+    x: -18,
+    y: getTerrainHeight(-18, 34),
+    z: 34,
+    radius: 4.2,
+    kind: 'npc',
+  });
+
+  // ===== 3. JADE-MIST MOUNTAIN TEMPLE (NW High Peak, x≈-220, z≈-225) =====
+  // Three ceremonial pilgrimage Paifang gates ascending the mountain road
+  buildPaifang(-115, -92, 0.78, 10, lacquerMat);
+  buildPaifang(-158, -146, 0.78, 10, lacquerMat);
+  buildPaifang(-192, -190, 0.78, 12, lacquerMat);
+
+  // Grand 3-Tiered Azure-Cloud Pagoda Main Hall
+  buildMurimHall({
+    x: -222,
+    z: -232,
+    yaw: 0.78,
+    width: 19,
+    depth: 15,
+    stories: 3,
+    pillarMat: lacquerMat,
+    roofMaterial: goldRoofMat,
+    lanterns: true,
+    yOverride: 56.0,
+  });
+
+  // Flanking Side Pavilions
+  buildMurimHall({
+    x: -248,
+    z: -212,
+    yaw: 1.35,
+    width: 10,
+    depth: 10,
+    stories: 2,
+    pillarMat: lacquerMat,
+    roofMaterial: goldRoofMat,
+    walled: false,
+    yOverride: 56.0,
+  });
+  buildMurimHall({
+    x: -202,
+    z: -252,
+    yaw: 0.2,
+    width: 10,
+    depth: 10,
+    stories: 2,
+    pillarMat: lacquerMat,
+    roofMaterial: goldRoofMat,
+    walled: false,
+    yOverride: 56.0,
+  });
+
+  // Temple Courtyard Braziers & Azure Sect Banners
+  buildBrazier(-212, -218, true, 56.0);
+  buildBrazier(-228, -206, false, 56.0);
+  buildBanner(-206, -210, 0x204b7a, 0.78, 56.0);
+  buildBanner(-222, -200, 0x204b7a, 0.78, 56.0);
+
+  interactables.push({
+    id: 'temple_shrine',
+    label: 'Meditate at Azure-Cloud Censer (Restore HP & Qi)',
+    x: -212,
+    y: 56.0,
+    z: -218,
+    radius: 5.0,
+    kind: 'shrine',
+  });
+
+  // ===== 4. IRON-BLOOD FORTRESS (NE Crimson Crags, x≈245, z≈-205) =====
+  // Fortress Entrance Gatehouse
+  buildPaifang(208, -168, -0.78, 13, darkStoneMat);
+
+  // Imposing Dark Keep overlooking the Boss Courtyard
+  buildMurimHall({
+    x: 274,
+    z: -244,
+    yaw: -0.78,
+    width: 22,
+    depth: 14,
+    stories: 3,
+    pillarMat: woodMat,
+    roofMaterial: roofMat,
+    lanterns: true,
+    yOverride: 42.0,
+  });
+
+  // Watchtowers flanking the fortress walls
+  for (const [tx, tz] of [
+    [222, -218],
+    [262, -172],
+    [292, -215],
+  ]) {
+    buildMurimHall({
+      x: tx,
+      z: tz,
+      yaw: -0.78,
+      width: 7.5,
+      depth: 7.5,
+      stories: 2,
+      pillarMat: woodMat,
+      roofMaterial: roofMat,
+      walled: true,
+      yOverride: 42.0,
+    });
+  }
+
+  // Fortress Curtain Wall segments
+  const wallSegs: [number, number, number, number][] = [
+    [214, -195, 22, -0.2],
+    [238, -170, 22, -1.3],
+  ];
+  for (const [wx, wz, len, yaw] of wallSegs) {
+    const wMesh = new THREE.Mesh(new THREE.BoxGeometry(len, 6.2, 2.2), darkStoneMat);
+    wMesh.position.set(wx, 42.0 + 2.6, wz);
+    wMesh.rotation.y = yaw;
+    wMesh.castShadow = true;
+    wMesh.receiveShadow = true;
+    scene.add(wMesh);
+  }
+
+  // Roaring Crimson Braziers & Blood-Iron Banners around Boss Courtyard
+  for (const [fx, fz, light] of [
+    [232, -194, true],
+    [252, -212, false],
+    [268, -222, true],
+    [244, -228, false],
+  ] as [number, number, boolean][]) {
+    buildBrazier(fx, fz, light, 42.0);
+    buildBanner(fx + 2.8, fz - 2.2, 0x8f1c18, -0.78, 42.0);
+  }
+
+  // ===== 5. WHISPERING BAMBOO SEA — ANCIENT RUINED SHRINE (x≈-245, z≈255) =====
+  buildPaifang(-234, 244, -0.75, 9, darkStoneMat);
+  const steleY = getTerrainHeight(-248, 258);
+  const stele = new THREE.Mesh(new THREE.BoxGeometry(1.8, 6.2, 0.7), darkStoneMat);
+  stele.position.set(-248, steleY + 2.9, 258);
+  stele.rotation.y = 0.75;
+  stele.castShadow = true;
+  scene.add(stele);
+
+  const jadeGlowMat = new THREE.MeshStandardMaterial({
+    color: 0x62f0c8,
+    emissive: new THREE.Color(0x2cd4a4),
+    emissiveIntensity: 2.5,
+  });
+  const runeStrip = new THREE.Mesh(new THREE.BoxGeometry(0.28, 4.4, 0.76), jadeGlowMat);
+  runeStrip.position.set(-248, steleY + 3.1, 258);
+  runeStrip.rotation.y = 0.75;
+  scene.add(runeStrip);
+
+  const shrineLight = new THREE.PointLight(0x52e6bc, 16, 22, 1.8);
+  shrineLight.position.set(-248, steleY + 4.2, 258);
+  scene.add(shrineLight);
+
+  interactables.push({
+    id: 'bamboo_shrine',
+    label: 'Commune with Ancient Sword Stele (Restore HP & Full Qi)',
+    x: -248,
+    y: steleY,
+    z: 258,
+    radius: 5.0,
+    kind: 'shrine',
+  });
+
+  function update(elapsed: number): void {
+    // Gentle banner wind sway
+    for (let i = 0; i < animatedBanners.length; i++) {
+      const b = animatedBanners[i];
+      const phase = b.userData.phase as number;
+      b.rotation.y = Math.sin(elapsed * 2.4 + phase) * 0.22;
+      b.rotation.z = Math.sin(elapsed * 1.8 + phase) * 0.08;
+    }
+
+    // Flickering brazier flames
+    for (let i = 0; i < animatedFlames.length; i++) {
+      const f = animatedFlames[i];
+      const flicker = Math.sin(elapsed * 11 + f.phase) * 0.14 + Math.cos(elapsed * 17 + f.phase) * 0.08;
+      f.mesh.scale.set(1 + flicker * 0.5, 1 + flicker, 1 + flicker * 0.5);
+      f.mesh.position.y = f.baseY + flicker * 0.12;
+      if (f.light) {
+        f.light.intensity = 16 + flicker * 14;
+      }
+    }
+
+    // Moored sampan boats bobbing on river
+    for (let i = 0; i < bobbingBoats.length; i++) {
+      const b = bobbingBoats[i];
+      b.group.position.y = b.baseY + Math.sin(elapsed * 1.6 + b.phase) * 0.12;
+      b.group.rotation.z = Math.sin(elapsed * 1.2 + b.phase) * 0.04;
+    }
+  }
+
+  return { interactables, update };
+}
