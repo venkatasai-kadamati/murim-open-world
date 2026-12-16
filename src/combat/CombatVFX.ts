@@ -171,11 +171,11 @@ export class CombatVFX {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     const mat = new THREE.PointsMaterial({
-      color: colorHex,
+      color: colorHex === 0xff5842 ? 0xffd28a : colorHex,
       map: getTextureLibrary().fireSprite,
-      size: 0.36,
+      size: 0.14,
       transparent: true,
-      opacity: 1,
+      opacity: 0.92,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });

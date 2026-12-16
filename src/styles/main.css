@@ -897,3 +897,32 @@ html, body, #app {
   .character-cards { grid-template-columns: 1fr; }
   .weapon-dock { min-width: auto; width: calc(100vw - 320px); }
 }
+
+.combat-float-num {
+  position: fixed;
+  pointer-events: none;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: 0.04em;
+  color: #f6e7c1;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.92), 0 0 12px rgba(212, 168, 83, 0.55);
+  transform: translate(-50%, -50%);
+  animation: floatDamageUp 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  z-index: 40;
+}
+.combat-float-num.heavy {
+  font-size: 1.55rem;
+  color: #ffcf6e;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95), 0 0 18px rgba(255, 168, 56, 0.8);
+}
+.combat-float-num.deflect {
+  font-size: 1.35rem;
+  color: #7ee8d4;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95), 0 0 16px rgba(100, 232, 200, 0.75);
+}
+@keyframes floatDamageUp {
+  0% { opacity: 0; transform: translate(-50%, -20%) scale(0.75); }
+  18% { opacity: 1; transform: translate(-50%, -65%) scale(1.12); }
+  100% { opacity: 0; transform: translate(-50%, -155%) scale(0.95); }
+}

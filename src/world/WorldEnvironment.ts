@@ -45,10 +45,10 @@ export function createWorldEnvironment(
 
   const sunLight = new THREE.DirectionalLight(0xffcf94, 3.6);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(4096, 4096);
+  sunLight.shadow.mapSize.set(2048, 2048);
   sunLight.shadow.camera.near = 10;
-  sunLight.shadow.camera.far = 360;
-  const shadowHalf = 92;
+  sunLight.shadow.camera.far = 320;
+  const shadowHalf = 74;
   sunLight.shadow.camera.left = -shadowHalf;
   sunLight.shadow.camera.right = shadowHalf;
   sunLight.shadow.camera.top = shadowHalf;

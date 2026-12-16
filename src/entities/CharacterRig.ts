@@ -55,24 +55,34 @@ export class CharacterRig {
     const tex = getTextureLibrary();
     const isBoss = p.shoulderScale > 1.2;
 
+    const assets = getLoadedAssets();
     const primaryMat = new THREE.MeshStandardMaterial({
       color: p.primaryColor,
-      map: tex.silkBrocade.map,
-      normalMap: tex.silkBrocade.normalMap,
-      normalScale: new THREE.Vector2(0.55, 0.55),
+      map: assets?.pbr.brocadeDiff ?? tex.silkBrocade.map,
+      normalMap: assets?.pbr.brocadeNor ?? tex.silkBrocade.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
       roughnessMap: tex.silkBrocade.roughnessMap,
-      roughness: 0.76,
-      metalness: isBoss ? 0.28 : 0.1,
+      roughness: 0.72,
+      metalness: isBoss ? 0.28 : 0.14,
+    });
+    const armorMat = new THREE.MeshStandardMaterial({
+      color: isBoss ? 0x6e4a44 : 0xd8cbb8,
+      map: assets?.pbr.shanwenjia.map ?? assets?.pbr.metal.map ?? null,
+      normalMap: assets?.pbr.shanwenjia.normalMap ?? assets?.pbr.metal.normalMap ?? null,
+      normalScale: new THREE.Vector2(1.25, 1.25),
+      roughnessMap: assets?.pbr.shanwenjia.roughnessMap ?? assets?.pbr.metal.roughnessMap ?? null,
+      roughness: 0.42,
+      metalness: 0.78,
+      side: THREE.DoubleSide,
     });
     const secondaryMat = new THREE.MeshStandardMaterial({
       color: p.secondaryColor,
-      map: tex.silkBrocade.map,
-      normalMap: tex.silkBrocade.normalMap,
-      normalScale: new THREE.Vector2(0.35, 0.35),
-      roughness: 0.8,
-      metalness: 0.05,
+      map: assets?.pbr.brocadeDiff ?? tex.silkBrocade.map,
+      normalMap: assets?.pbr.brocadeNor ?? tex.silkBrocade.normalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughness: 0.78,
+      metalness: 0.08,
     });
-    const assets = getLoadedAssets();
     const trimMat = new THREE.MeshStandardMaterial({
       color: p.trimColor,
       map: assets?.pbr.metal.map ?? null,
@@ -81,6 +91,12 @@ export class CharacterRig {
       roughnessMap: assets?.pbr.metal.roughnessMap ?? null,
       roughness: 0.34,
       metalness: 0.84,
+    });
+    const faceMat = new THREE.MeshStandardMaterial({
+      map: assets?.pbr.warriorFace ?? null,
+      color: assets?.pbr.warriorFace ? 0xffffff : p.skinColor,
+      roughness: 0.58,
+      metalness: 0.02,
     });
     const skinMat = new THREE.MeshStandardMaterial({
       color: p.skinColor,
@@ -123,19 +139,32 @@ export class CharacterRig {
     belt.position.y = 0.05;
     this.hips.add(belt);
 
-    // Flowing layered robe coat-tail, back war cape & twin waist sashes
+    // High-poly billowing multi-fold martial war cape (1,932 tris GLB!)
+    const capeMat = isBoss
+      ? new THREE.MeshStandardMaterial({
+          color: 0x6e1414,
+          map: assets?.pbr.brocadeDiff ?? null,
+          normalMap: assets?.pbr.brocadeNor ?? null,
+          roughness: 0.78,
+          side: THREE.DoubleSide,
+        })
+      : new THREE.MeshStandardMaterial({
+          color: p.secondaryColor,
+          map: assets?.pbr.brocadeDiff ?? null,
+          normalMap: assets?.pbr.brocadeNor ?? null,
+          normalScale: new THREE.Vector2(0.75, 0.75),
+          roughness: 0.76,
+          side: THREE.DoubleSide,
+        });
     this.cloakPanel = new THREE.Mesh(
-      new THREE.BoxGeometry(isBoss ? 0.56 : 0.44, isBoss ? 0.82 : 0.7, 0.04),
-      isBoss ? new THREE.MeshStandardMaterial({ color: 0x5c1111, roughness: 0.82 }) : primaryMat
+      assets?.models.heroCape ?? new THREE.BoxGeometry(isBoss ? 0.56 : 0.44, isBoss ? 0.82 : 0.7, 0.04),
+      capeMat
     );
-    this.cloakPanel.position.set(0, isBoss ? -0.4 : -0.34, -0.19);
+    this.cloakPanel.position.set(0, assets?.models.heroCape ? 0.54 : isBoss ? -0.4 : -0.34, assets?.models.heroCape ? -0.02 : -0.19);
+    if (isBoss && assets?.models.heroCape) this.cloakPanel.scale.set(1.22, 1.15, 1.15);
     this.cloakPanel.castShadow = true;
+    this.cloakPanel.receiveShadow = true;
     this.hips.add(this.cloakPanel);
-
-    // Ornate gold/jade waist trim band on lower coat
-    const coatTrim = new THREE.Mesh(new THREE.BoxGeometry(isBoss ? 0.57 : 0.45, 0.05, 0.05), trimMat);
-    coatTrim.position.set(0, isBoss ? -0.36 : -0.31, 0);
-    this.cloakPanel.add(coatTrim);
 
     this.sashLeft = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.58, 0.03), secondaryMat);
     this.sashLeft.position.set(-0.18, -0.3, 0.15);
@@ -204,25 +233,24 @@ export class CharacterRig {
     collarR.rotation.z = 0.38;
     this.torso.add(collarR);
 
-    // Layered curved Chinese lamellar shoulder armor plates (jianjia)
+    // Sculpted 4-tier Chinese Shanwenjia mountain-pattern scale shoulder pauldrons (1,632 tris GLB)
     for (const side of [-1, 1]) {
       const pauldronGroup = new THREE.Group();
-      pauldronGroup.position.set(side * 0.27 * p.shoulderScale, 0.51, 0);
-      pauldronGroup.rotation.z = -side * 0.24;
-      for (let tier = 0; tier < 3; tier++) {
-        const r = (0.145 - tier * 0.014) * p.shoulderScale;
-        const plate = new THREE.Mesh(
-          new THREE.CylinderGeometry(r * 0.82, r * 1.12, 0.065, 10, 1, false, -Math.PI * 0.55, Math.PI * 1.1),
-          tier === 0 ? trimMat : primaryMat
-        );
-        plate.position.set(side * tier * 0.022, -tier * 0.055, 0);
-        plate.rotation.y = side > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
-        plate.castShadow = true;
+      pauldronGroup.position.set(side * 0.27 * p.shoulderScale, 0.54, 0);
+      pauldronGroup.rotation.z = -side * 0.16;
+      if (assets?.models.heroPauldron) {
+        const pMesh = new THREE.Mesh(assets.models.heroPauldron, armorMat);
+        pMesh.scale.set(side * p.shoulderScale * 1.04, 1.04, 1.04);
+        pMesh.castShadow = true;
+        pMesh.receiveShadow = true;
+        pauldronGroup.add(pMesh);
+      } else {
+        const plate = new THREE.Mesh(new THREE.SphereGeometry(0.14 * p.shoulderScale, 10, 8), armorMat);
         pauldronGroup.add(plate);
       }
       if (isBoss) {
         const spike = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.38, 8), trimMat);
-        spike.position.set(side * 0.14 * p.shoulderScale, 0.16, 0);
+        spike.position.set(side * 0.16 * p.shoulderScale, 0.16, 0);
         spike.rotation.z = -side * 0.42;
         pauldronGroup.add(spike);
       }
@@ -238,25 +266,20 @@ export class CharacterRig {
     this.head.add(neck);
 
     const skullGeo = assets?.models.heroHead ?? new THREE.SphereGeometry(0.145, 14, 12);
-    const skull = new THREE.Mesh(skullGeo, skinMat);
+    const skull = new THREE.Mesh(skullGeo, isBoss ? skinMat : faceMat);
     skull.position.y = 0.18;
     skull.castShadow = true;
     this.head.add(skull);
 
-    const eyeMat = isBoss
-      ? new THREE.MeshBasicMaterial({ color: 0xff2614 })
-      : new THREE.MeshStandardMaterial({ color: 0x161412, roughness: 0.3 });
-    for (const side of [-1, 1]) {
-      const eye = new THREE.Mesh(
-        new THREE.BoxGeometry(isBoss ? 0.048 : 0.032, isBoss ? 0.024 : 0.015, 0.025),
-        eyeMat
-      );
-      eye.position.set(side * 0.05, 0.2, 0.14);
-      this.head.add(eye);
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.012, 0.025), hairMat);
-      brow.position.set(side * 0.05, 0.228, 0.142);
-      brow.rotation.z = side * (isBoss ? -0.28 : -0.08);
-      this.head.add(brow);
+    // Glowing crimson eyes for Iron-Fang Patriarch (non-boss characters use painted warrior_face_diff.jpg!)
+    if (isBoss) {
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2614 });
+      for (const side of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), eyeMat);
+        eye.scale.set(1.3, 0.65, 0.8);
+        eye.position.set(side * 0.052, 0.2, 0.148);
+        this.head.add(eye);
+      }
     }
 
     // Iron-Fang Patriarch high-poly sculpted Fangxiangshi demon war helm GLB with spirally-ridged sweeping horns & iron tusks
@@ -294,6 +317,22 @@ export class CharacterRig {
     hairCap.position.set(0, 0.215, -0.008);
     this.head.add(hairCap);
 
+    // Dark martial hair mantle covering back of skull & nape (eliminates bare skin at back of head)
+    const hairBack = new THREE.Mesh(
+      new THREE.SphereGeometry(0.152, 12, 10, Math.PI * 0.72, Math.PI * 1.56, Math.PI * 0.25, Math.PI * 0.72),
+      hairMat
+    );
+    hairBack.position.set(0, 0.175, -0.014);
+    this.head.add(hairBack);
+
+    // High dark silk martial neck collar (ling) framing the nape
+    const neckCollar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.115, 0.145, 0.14, 12),
+      primaryMat
+    );
+    neckCollar.position.set(0, 0.03, -0.01);
+    this.head.add(neckCollar);
+
     const topknot = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.11, 8), hairMat);
     topknot.position.set(0, 0.36, -0.02);
     this.head.add(topknot);
@@ -307,33 +346,22 @@ export class CharacterRig {
     this.hairRibbon.position.set(0, 0.14, -0.17);
     this.head.add(this.hairRibbon);
 
-    // Iconic curved woven bamboo Jianghu hat (douli) with radial ribs & dark rim band
+    // Iconic 28-rib woven bamboo Jianghu hat (1,632-tri douli_woven_sculpt.glb)
     if (p.id === 'tie_cang' && p.shoulderScale < 1.2) {
       const hatMat = new THREE.MeshStandardMaterial({
-        color: 0x6b5435,
-        map: tex.silkBrocade.map,
-        normalMap: tex.silkBrocade.normalMap,
-        normalScale: new THREE.Vector2(0.7, 0.7),
-        roughness: 0.88,
+        color: 0x7a5f3c,
+        map: assets?.pbr.wood.map ?? tex.silkBrocade.map,
+        normalMap: assets?.pbr.wood.normalMap ?? tex.silkBrocade.normalMap,
+        normalScale: new THREE.Vector2(1.1, 1.1),
+        roughness: 0.86,
         metalness: 0.04,
         side: THREE.DoubleSide,
       });
-      const hatPts = [
-        new THREE.Vector2(0.0, 0.22),
-        new THREE.Vector2(0.12, 0.18),
-        new THREE.Vector2(0.28, 0.11),
-        new THREE.Vector2(0.42, 0.03),
-        new THREE.Vector2(0.49, -0.01),
-      ];
-      const douli = new THREE.Mesh(new THREE.LatheGeometry(hatPts, 18), hatMat);
+      const douliGeo = assets?.models.douliWoven ?? new THREE.ConeGeometry(0.49, 0.22, 18);
+      const douli = new THREE.Mesh(douliGeo, hatMat);
       douli.position.set(0, 0.27, 0);
       douli.castShadow = true;
       this.head.add(douli);
-
-      const rimBand = new THREE.Mesh(new THREE.TorusGeometry(0.485, 0.014, 6, 18), bootMat);
-      rimBand.rotation.x = Math.PI / 2;
-      rimBand.position.set(0, 0.26, 0);
-      this.head.add(rimBand);
     }
 
     // Arms (Left & Right) with flared martial-arts hanfu sleeves & bronze wrist bracers (huwan)
@@ -354,17 +382,16 @@ export class CharacterRig {
       elbow.position.y = -0.32;
       shoulder.add(elbow);
 
-      // Flared upper sleeve cuff
-      const sleeveCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.052, 0.16, 10), secondaryMat);
-      sleeveCuff.position.y = -0.08;
-      sleeveCuff.castShadow = true;
-      elbow.add(sleeveCuff);
-
-      // Wrapped bronze martial wrist bracer (huwan)
-      const bracer = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.045, 0.16, 10), trimMat);
-      bracer.position.y = -0.22;
-      bracer.castShadow = true;
-      elbow.add(bracer);
+      // Sculpted hanfu forearm + Shanwenjia armored vambrace bracer (540-tri GLB)
+      if (assets?.models.heroGauntlet) {
+        const gauntlet = new THREE.Mesh(assets.models.heroGauntlet, armorMat);
+        gauntlet.castShadow = true;
+        elbow.add(gauntlet);
+      } else {
+        const bracer = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.045, 0.28, 10), armorMat);
+        bracer.position.y = -0.14;
+        elbow.add(bracer);
+      }
 
       const fist = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), skinMat);
       fist.position.y = -0.31;

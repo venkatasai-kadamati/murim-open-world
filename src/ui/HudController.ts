@@ -347,6 +347,25 @@ export class HudController {
     this.bossPostureFill.style.width = `${Math.min(100, (boss.posture / boss.maxPosture) * 100)}%`;
   }
 
+  public spawnFloatingText(
+    worldPos: THREE.Vector3,
+    camera: THREE.Camera,
+    text: string,
+    kind: 'normal' | 'heavy' | 'deflect' = 'normal'
+  ): void {
+    const p = worldPos.clone().project(camera);
+    if (p.z > 1) return;
+    const x = (p.x * 0.5 + 0.5) * window.innerWidth;
+    const y = (-p.y * 0.5 + 0.5) * window.innerHeight;
+    const el = document.createElement('div');
+    el.className = `combat-float-num${kind !== 'normal' ? ` ${kind}` : ''}`;
+    el.textContent = text;
+    el.style.left = `${x + (Math.random() - 0.5) * 26}px`;
+    el.style.top = `${y - 12}px`;
+    document.body.appendChild(el);
+    window.setTimeout(() => el.remove(), 860);
+  }
+
   public updateLockReticle(target: EnemyUnit | null, camera: THREE.Camera): void {
     if (!target || target.state === 'dead') {
       this.lockReticle.classList.add('hidden');

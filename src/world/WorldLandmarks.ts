@@ -118,40 +118,36 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
     side: THREE.DoubleSide,
   });
 
-  // ===== Helper: Concave Swept Chinese Pagoda Roof Tier =====
+  // ===== Helper: Sculpted Concave Swept Chinese Pagoda Roof Tier (1,988-tri GLB!) =====
   function buildCurvedRoof(width: number, depth: number, height: number, mat: THREE.Material): THREE.Group {
     const g = new THREE.Group();
-    const maxDim = Math.max(width, depth);
-    const sx = width / maxDim;
-    const sz = depth / maxDim;
 
-    // Lower flared eaves skirt (wider, gentler slope -> creates authentic concave sweep!)
-    const lowerGeo = new THREE.CylinderGeometry(maxDim * 0.48, maxDim * 0.78, height * 0.42, 4);
-    lowerGeo.rotateY(Math.PI / 4);
-    lowerGeo.scale(sx, 1, sz);
-    const lower = new THREE.Mesh(lowerGeo, mat);
-    lower.position.y = height * 0.21;
-    lower.castShadow = true;
-    lower.receiveShadow = true;
-    g.add(lower);
-
-    // Upper steeper hip roof crown
-    const upperGeo = new THREE.ConeGeometry(maxDim * 0.49, height * 0.68, 4);
-    upperGeo.rotateY(Math.PI / 4);
-    upperGeo.scale(sx, 1, sz);
-    const upper = new THREE.Mesh(upperGeo, mat);
-    upper.position.y = height * 0.42 + height * 0.34;
-    upper.castShadow = true;
-    upper.receiveShadow = true;
-    g.add(upper);
+    if (assets?.models.pagodaRoofOrnate) {
+      const roof = new THREE.Mesh(assets.models.pagodaRoofOrnate, mat);
+      roof.scale.set(width * 1.24, height * 1.18, depth * 1.24);
+      roof.castShadow = true;
+      roof.receiveShadow = true;
+      g.add(roof);
+    } else {
+      const maxDim = Math.max(width, depth);
+      const sx = width / maxDim;
+      const sz = depth / maxDim;
+      const upperGeo = new THREE.ConeGeometry(maxDim * 0.72, height, 4);
+      upperGeo.rotateY(Math.PI / 4);
+      upperGeo.scale(sx, 1, sz);
+      const upper = new THREE.Mesh(upperGeo, mat);
+      upper.position.y = height * 0.5;
+      upper.castShadow = true;
+      g.add(upper);
+    }
 
     // Ornate carved timber bracket eaves beam (dougong tier)
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(width * 1.06, 0.28, depth * 1.06), woodMat);
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(width * 1.08, 0.34, depth * 1.08), woodMat);
     rim.position.y = 0.04;
     rim.castShadow = true;
     g.add(rim);
 
-    // Upturned curved corner ridge horns
+    // Warm glowing red silk palace lanterns hanging from all 4 upturned eaves!
     const corners: [number, number][] = [
       [-width * 0.56, -depth * 0.56],
       [width * 0.56, -depth * 0.56],
@@ -159,17 +155,11 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
       [width * 0.56, depth * 0.56],
     ];
     for (const [cx, cz] of corners) {
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.35, 4), mat);
-      tip.position.set(cx, 0.42, cz);
-      tip.rotation.z = cx > 0 ? -0.68 : 0.68;
-      tip.rotation.x = cz > 0 ? 0.68 : -0.68;
-      g.add(tip);
+      const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), lanternMat);
+      lantern.scale.set(0.85, 1.25, 0.85);
+      lantern.position.set(cx, -0.35, cz);
+      g.add(lantern);
     }
-
-    // Bronze ornamental ridge beam
-    const ridge = new THREE.Mesh(new THREE.BoxGeometry(width * 0.42, 0.32, 0.32), bronzeMat);
-    ridge.position.y = height * 1.06;
-    g.add(ridge);
 
     return g;
   }
@@ -482,8 +472,19 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
     cross.position.set(0.65, 6.7, 0);
     g.add(cross);
 
+    const bannerTex =
+      assets
+        ? colorHex === 0x204b7a
+          ? assets.pbr.bannerAzure
+          : colorHex === 0x8f2219 || colorHex === 0x9e2318
+            ? assets.pbr.bannerCrimson
+            : assets.pbr.bannerGold
+        : null;
     const clothMat = new THREE.MeshStandardMaterial({
-      color: colorHex,
+      color: bannerTex ? 0xffffff : colorHex,
+      map: bannerTex,
+      normalMap: assets?.pbr.brocadeNor ?? null,
+      normalScale: new THREE.Vector2(0.55, 0.55),
       roughness: 0.78,
       side: THREE.DoubleSide,
     });
@@ -702,7 +703,7 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
   buildStoneLantern(-210, -202, 56.0);
   buildStoneLantern(-230, -202, 56.0);
   buildBanner(-206, -210, 0x204b7a, 0.78, 56.0);
-  buildBanner(-222, -200, 0x204b7a, 0.78, 56.0);
+  buildBanner(-234, -214, 0x204b7a, 0.78, 56.0);
 
   // Qinghe River Town Guardian Lions & Stone Lanterns
   buildGuardianStatue(-8, 30, -0.6);

@@ -20,11 +20,23 @@ export interface GameAssetLibrary {
     wood: ScannedPBRSet;
     bark: ScannedPBRSet;
     metal: ScannedPBRSet;
+    shanwenjia: ScannedPBRSet;
+    brocadeDiff: THREE.Texture;
+    brocadeNor: THREE.Texture;
+    warriorFace: THREE.Texture;
+    bannerAzure: THREE.Texture;
+    bannerCrimson: THREE.Texture;
+    bannerGold: THREE.Texture;
   };
   models: {
     heroHead: THREE.BufferGeometry | null;
     heroTorso: THREE.BufferGeometry | null;
     heroSkirt: THREE.BufferGeometry | null;
+    heroCape: THREE.BufferGeometry | null;
+    heroPauldron: THREE.BufferGeometry | null;
+    heroGauntlet: THREE.BufferGeometry | null;
+    douliWoven: THREE.BufferGeometry | null;
+    pagodaRoofOrnate: THREE.BufferGeometry | null;
     bossDemonHelm: THREE.BufferGeometry | null;
     shishiGuardian: THREE.BufferGeometry | null;
     gnarledPineTrunk: THREE.BufferGeometry | null;
@@ -169,9 +181,21 @@ export async function preloadGameAssets(renderer: THREE.WebGLRenderer): Promise<
     wood,
     bark,
     metal,
+    shanwenjia,
+    brocadeDiff,
+    brocadeNor,
+    warriorFace,
+    bannerAzure,
+    bannerCrimson,
+    bannerGold,
     heroHead,
     heroTorso,
     heroSkirt,
+    heroCape,
+    heroPauldron,
+    heroGauntlet,
+    douliWoven,
+    pagodaRoofOrnate,
     bossDemonHelm,
     shishiGuardian,
     gnarledPineTrunk,
@@ -186,9 +210,21 @@ export async function preloadGameAssets(renderer: THREE.WebGLRenderer): Promise<
     loadPBRSet(texLoader, 'wood', aniso, 2),
     loadPBRSet(texLoader, 'bark', aniso, 2),
     loadPBRSet(texLoader, 'metal', aniso, 2),
+    loadPBRSet(texLoader, 'shanwenjia', aniso, 2),
+    loadTex(texLoader, '/assets/textures/brocade_diff.jpg', true, aniso, 2),
+    loadTex(texLoader, '/assets/textures/brocade_nor_gl.jpg', false, aniso, 2),
+    loadTex(texLoader, '/assets/textures/warrior_face_diff.jpg', true, aniso, 1),
+    loadTex(texLoader, '/assets/textures/banner_azure.jpg', true, aniso, 1),
+    loadTex(texLoader, '/assets/textures/banner_crimson.jpg', true, aniso, 1),
+    loadTex(texLoader, '/assets/textures/banner_gold.jpg', true, aniso, 1),
     loadFirstGeo(gltfLoader, '/assets/models/hero_head_sculpt.glb'),
     loadFirstGeo(gltfLoader, '/assets/models/hero_torso_cuirass.glb'),
     loadFirstGeo(gltfLoader, '/assets/models/hero_skirt_pleated.glb'),
+    loadFirstGeo(gltfLoader, '/assets/models/hero_cape_flowing.glb'),
+    loadFirstGeo(gltfLoader, '/assets/models/hero_pauldron_sculpt.glb'),
+    loadFirstGeo(gltfLoader, '/assets/models/hero_gauntlet_arm.glb'),
+    loadFirstGeo(gltfLoader, '/assets/models/douli_woven_sculpt.glb'),
+    loadFirstGeo(gltfLoader, '/assets/models/pagoda_roof_ornate.glb'),
     loadFirstGeo(gltfLoader, '/assets/models/boss_demon_helm.glb'),
     loadFirstGeo(gltfLoader, '/assets/models/shishi_guardian.glb'),
     loadFirstGeo(gltfLoader, '/assets/models/gnarled_pine_trunk.glb'),
@@ -198,11 +234,32 @@ export async function preloadGameAssets(renderer: THREE.WebGLRenderer): Promise<
   cachedAssets = {
     hdriEnvMap: hdri.env,
     hdriBgMap: hdri.bg,
-    pbr: { cliff, roof, stone, ground, plaster, wood, bark, metal },
+    pbr: {
+      cliff,
+      roof,
+      stone,
+      ground,
+      plaster,
+      wood,
+      bark,
+      metal,
+      shanwenjia,
+      brocadeDiff,
+      brocadeNor,
+      warriorFace,
+      bannerAzure,
+      bannerCrimson,
+      bannerGold,
+    },
     models: {
       heroHead,
       heroTorso,
       heroSkirt,
+      heroCape,
+      heroPauldron,
+      heroGauntlet,
+      douliWoven,
+      pagodaRoofOrnate,
       bossDemonHelm,
       shishiGuardian,
       gnarledPineTrunk,

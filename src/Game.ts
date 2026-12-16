@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -93,6 +92,13 @@ export class MurimGame {
   private fpsFrames = 0;
   private timePresets: TimePreset[] = ['golden', 'mist', 'dusk'];
   private timePresetIdx = 0;
+  private shrineIdx = 0;
+  private readonly shrines = [
+    { name: 'QINGHE RIVER TOWN', x: -12, z: 24, yaw: 0.45 },
+    { name: 'JADE-MIST MOUNTAIN TEMPLE', x: -220, z: -206, yaw: 3.14 },
+    { name: 'IRON-BLOOD FORTRESS', x: 252, z: -210, yaw: 2.85 },
+    { name: 'WHISPERING BAMBOO SEA', x: -168, z: 214, yaw: 0.9 },
+  ];
 
   private tmpTip = new THREE.Vector3();
   private tmpBase = new THREE.Vector3();
@@ -118,22 +124,9 @@ export class MurimGame {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.45, 1150);
 
-    // Post-processing: RenderPass + Ground-Truth Ambient Occlusion (GTAO) + Bloom + Filmic Wukong Grading + Output
+    // Post-processing: RenderPass + Bloom + Filmic Wukong Split-Tone & Crevice Contrast + Output (60 FPS on T4!)
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-
-    const gtaoPass = new GTAOPass(this.scene, this.camera, window.innerWidth, window.innerHeight);
-    gtaoPass.output = GTAOPass.OUTPUT.Default;
-    gtaoPass.updateGtaoMaterial({
-      radius: 0.52,
-      distanceExponent: 2.0,
-      thickness: 2.2,
-      scale: 1.0,
-      samples: 8,
-      distanceFallOff: 0.9,
-    });
-    gtaoPass.blendIntensity = 0.56;
-    this.composer.addPass(gtaoPass);
 
     const bloom = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
@@ -675,16 +668,24 @@ export class MurimGame {
 
       const knockDir = new THREE.Vector3(dx / (dist || 1), 0, dz / (dist || 1));
       const res = this.enemyManager.damageEnemy(e, dmg, postureDmg, knockDir, this.vfx);
+      const hitPos = new THREE.Vector3(e.pos.x, e.pos.y + (e.isBoss ? 2.1 : 1.45), e.pos.z);
       this.vfx.spawnSparks(
         new THREE.Vector3(e.pos.x, e.pos.y + 1.2, e.pos.z),
         isHeavy ? spec.heavyTrailColor : spec.trailColor,
         isHeavy ? 28 : 16,
         isHeavy ? 8.5 : 6.0
       );
+      this.hud.spawnFloatingText(
+        hitPos,
+        this.camera,
+        isHeavy ? `${Math.round(dmg)}!` : `${Math.round(dmg)}`,
+        isHeavy ? 'heavy' : 'normal'
+      );
       landedHit = true;
 
       if (res.postureBroken) {
         this.hud.showCallout('POSTURE BROKEN!');
+        this.hud.spawnFloatingText(hitPos, this.camera, 'POSTURE BREAK!', 'heavy');
       } else if (res.killed && e.isBoss) {
         this.hud.showCallout('IRON-FANG PATRIARCH VANQUISHED');
       }
@@ -813,6 +814,20 @@ export class MurimGame {
   }
 
   private installDebugBridge(): void {
+    // Shrine fast-travel shortcut (T key)
+    window.addEventListener('keydown', (ev) => {
+      if (this.mode !== 'playing' || ev.repeat) return;
+      if (ev.code === 'KeyT') {
+        this.shrineIdx = (this.shrineIdx + 1) % this.shrines.length;
+        const s = this.shrines[this.shrineIdx];
+        const y = getWalkableHeight(s.x, s.z);
+        this.playerPos.set(s.x, y, s.z);
+        this.playerVel.set(0, 0, 0);
+        this.playerYaw = s.yaw;
+        this.hud.showCallout(`FAST TRAVEL: ${s.name}`);
+      }
+    });
+
     // Exposes clean camera/teleport helpers for automated GPU milestone verification
     (window as unknown as Record<string, unknown>).__MURIM_DEBUG__ = {
       startGame: (charId: CharacterId = 'lin_xuan', weaponId: WeaponId = 'sword') => {
