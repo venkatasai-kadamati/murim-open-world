@@ -790,11 +790,19 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
   });
 
   // ===== 4. IRON-BLOOD FORTRESS (NE Crimson Crags, x≈245, z≈-205) =====
-  // Carved obsidian-basalt boss courtyard flagstones
+  // Carved obsidian-basalt boss courtyard flagstones using 1K scanned photogrammetry stone PBR
   const fortFloorMat = darkStoneMat.clone();
-  fortFloorMat.map = tex.stoneBrick.map.clone();
-  fortFloorMat.map.repeat.set(16, 16);
-  fortFloorMat.map.needsUpdate = true;
+  const fortStoneDiff = (assets?.pbr.stone.map ?? tex.stoneBrick.map).clone();
+  fortStoneDiff.repeat.set(14, 14);
+  fortStoneDiff.needsUpdate = true;
+  const fortStoneNorm = (assets?.pbr.stone.normalMap ?? tex.stoneBrick.normalMap).clone();
+  fortStoneNorm.repeat.set(14, 14);
+  fortStoneNorm.needsUpdate = true;
+  fortFloorMat.map = fortStoneDiff;
+  fortFloorMat.normalMap = fortStoneNorm;
+  fortFloorMat.normalScale = new THREE.Vector2(1.15, 1.15);
+  fortFloorMat.color.setHex(0x4b4648);
+  fortFloorMat.roughness = 0.86;
   const fortGroundY = getTerrainHeight(245, -205);
   const fortCourtyard = new THREE.Mesh(new THREE.CylinderGeometry(40, 43, 0.4, 24), fortFloorMat);
   fortCourtyard.position.set(245, fortGroundY - 0.16, -205);

@@ -303,12 +303,24 @@ export class CharacterRig {
     skull.castShadow = true;
     this.head.add(skull);
 
-    // Milestone 9: Sculpted organic swept martial hair & high topknot bun (jifa)
+    // Milestone 9: Sculpted organic swept martial hair & high topknot bun (jifa) + carved jade hairpin (yu zan)
     if (!isBoss && assets?.models.heroHair) {
       const hairSculpt = new THREE.Mesh(assets.models.heroHair, hairMat);
       hairSculpt.position.set(0, 0.18, 0);
       hairSculpt.castShadow = true;
       this.head.add(hairSculpt);
+
+      if (p.id !== 'tie_cang') {
+        const jadePinMat = new THREE.MeshStandardMaterial({
+          color: p.id === 'su_ling' ? 0xc92c2c : 0x52c4a6,
+          roughness: 0.24,
+          metalness: 0.35,
+        });
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.006, 0.24, 6), jadePinMat);
+        pin.position.set(0, 0.355, -0.02);
+        pin.rotation.z = Math.PI / 2 - 0.12;
+        this.head.add(pin);
+      }
     }
 
     // Glowing crimson eyes for Iron-Fang Patriarch (non-boss characters use painted warrior_face_diff.jpg!)
