@@ -156,6 +156,10 @@ export function createWorldEnvironment(
   terrainRough.needsUpdate = true;
   terrainRough.repeat.set(96, 96);
 
+  const cliffSplatMap = tex.cliffRock.map.clone();
+  cliffSplatMap.needsUpdate = true;
+  cliffSplatMap.repeat.set(42, 42);
+
   const terrainMat = new THREE.MeshStandardMaterial({
     map: terrainMap,
     vertexColors: true,
@@ -165,6 +169,40 @@ export function createWorldEnvironment(
     roughness: 0.94,
     metalness: 0.04,
   });
+
+  // Custom GLSL slope-based multi-texture terrain splatting (blends craggy cliff rock on steep karst slopes)
+  terrainMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uCliffMap = { value: cliffSplatMap };
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vWorldNormalSplat;
+        varying vec3 vWorldPosSplat;`
+      )
+      .replace(
+        '#include <worldpos_vertex>',
+        `#include <worldpos_vertex>
+        vWorldNormalSplat = normalize(mat3(modelMatrix) * objectNormal);
+        vWorldPosSplat = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform sampler2D uCliffMap;
+        varying vec3 vWorldNormalSplat;
+        varying vec3 vWorldPosSplat;`
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        float slopeAmt = smoothstep(0.24, 0.56, 1.0 - clamp(vWorldNormalSplat.y, 0.0, 1.0));
+        vec2 cliffUV = (vWorldPosSplat.xz + vWorldPosSplat.y * 0.65) * 0.032;
+        vec3 cliffCol = texture2D(uCliffMap, cliffUV).rgb;
+        diffuseColor.rgb = mix(diffuseColor.rgb, cliffCol * 0.92, slopeAmt * 0.82);`
+      );
+  };
 
   const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
   terrainMesh.receiveShadow = true;

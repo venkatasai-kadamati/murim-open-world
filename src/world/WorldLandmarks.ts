@@ -388,6 +388,73 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
     scene.add(g);
   }
 
+  // ===== Helper: Carved Stone Guardian Lion Statue (Shishi) =====
+  function buildGuardianStatue(x: number, z: number, yaw = 0, yOverride?: number): void {
+    const g = new THREE.Group();
+    const y = yOverride ?? getTerrainHeight(x, z);
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+
+    // Tiered carved plinth
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.15, 1.8), stoneMat);
+    plinth.position.y = 0.57;
+    plinth.castShadow = true;
+    plinth.receiveShadow = true;
+    g.add(plinth);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.22, 1.96), darkStoneMat);
+    cap.position.y = 1.2;
+    g.add(cap);
+
+    // Seated guardian lion body, chest mane & roaring head
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, 1.05, 10), stoneMat);
+    body.position.set(0, 1.75, -0.08);
+    body.rotation.x = 0.25;
+    body.castShadow = true;
+    g.add(body);
+
+    const mane = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5, 1), darkStoneMat);
+    mane.position.set(0, 2.38, 0.12);
+    mane.scale.set(1.05, 0.95, 0.95);
+    mane.castShadow = true;
+    g.add(mane);
+
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.48, 0.58), stoneMat);
+    head.position.set(0, 2.42, 0.34);
+    head.castShadow = true;
+    g.add(head);
+
+    for (const side of [-1, 1]) {
+      const paw = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.72, 8), stoneMat);
+      paw.position.set(side * 0.34, 1.66, 0.42);
+      paw.castShadow = true;
+      g.add(paw);
+    }
+    scene.add(g);
+  }
+
+  // ===== Helper: Carved Stone Temple Lantern Pillar (Shidenglong) =====
+  function buildStoneLantern(x: number, z: number, yOverride?: number): void {
+    const g = new THREE.Group();
+    const y = yOverride ?? getTerrainHeight(x, z);
+    g.position.set(x, y, z);
+
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.54, 0.3, 6), stoneMat);
+    base.position.y = 0.15;
+    g.add(base);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 1.55, 6), stoneMat);
+    post.position.y = 1.05;
+    post.castShadow = true;
+    g.add(post);
+    const firebox = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.44, 6), lanternMat);
+    firebox.position.y = 2.02;
+    g.add(firebox);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.42, 6), darkStoneMat);
+    roof.position.y = 2.42;
+    roof.castShadow = true;
+    g.add(roof);
+    scene.add(g);
+  }
+
   // ===== Helper: Sect Banner Pole =====
   function buildBanner(x: number, z: number, colorHex: number, yaw = 0, yOverride?: number): void {
     const g = new THREE.Group();
@@ -616,11 +683,27 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
     yOverride: 56.0,
   });
 
-  // Temple Courtyard Braziers & Azure Sect Banners
+  // Temple Courtyard Braziers, Guardian Lion Statues, Stone Lanterns & Azure Sect Banners
   buildBrazier(-212, -218, true, 56.0);
   buildBrazier(-228, -206, false, 56.0);
+  buildGuardianStatue(-215, -214, 0.25, 56.0);
+  buildGuardianStatue(-226, -214, -0.25, 56.0);
+  buildStoneLantern(-210, -202, 56.0);
+  buildStoneLantern(-230, -202, 56.0);
   buildBanner(-206, -210, 0x204b7a, 0.78, 56.0);
   buildBanner(-222, -200, 0x204b7a, 0.78, 56.0);
+
+  // Qinghe River Town Guardian Lions & Stone Lanterns
+  buildGuardianStatue(-8, 30, -0.6);
+  buildGuardianStatue(-26, 36, 0.4);
+  buildStoneLantern(-12, 26);
+  buildStoneLantern(-22, 42);
+
+  // Iron-Blood Fortress Boss Courtyard Guardian Lions & Stone Lanterns
+  buildGuardianStatue(268, -226, -0.85);
+  buildGuardianStatue(256, -236, -0.65);
+  buildStoneLantern(250, -216);
+  buildStoneLantern(266, -216);
 
   interactables.push({
     id: 'temple_shrine',

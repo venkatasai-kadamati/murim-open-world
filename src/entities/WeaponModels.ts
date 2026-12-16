@@ -70,14 +70,25 @@ export function buildWeaponVisual(id: WeaponId): WeaponVisualSet {
     tassel.rotation.x = Math.PI;
     rightHand.add(tassel);
 
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.045, 0.075), bronzeMat);
-    guard.position.y = 0.15;
-    rightHand.add(guard);
+    // Sculpted winged lotus bronze crossguard
+    const guardCore = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.055, 0.075), bronzeMat);
+    guardCore.position.y = 0.15;
+    rightHand.add(guardCore);
+    for (const side of [-1, 1]) {
+      const wing = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.14, 4), bronzeMat);
+      wing.position.set(side * 0.11, 0.175, 0);
+      wing.rotation.z = -side * 1.15;
+      rightHand.add(wing);
+    }
 
     const blade = new THREE.Mesh(new THREE.BoxGeometry(0.068, 1.18, 0.018), steelMat);
     blade.position.y = 0.76;
     blade.castShadow = true;
     rightHand.add(blade);
+
+    const fuller = new THREE.Mesh(new THREE.BoxGeometry(0.016, 1.04, 0.024), bronzeMat);
+    fuller.position.y = 0.72;
+    rightHand.add(fuller);
 
     const tip = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.22, 4), steelMat);
     tip.position.y = 1.46;
@@ -126,6 +137,14 @@ export function buildWeaponVisual(id: WeaponId): WeaponVisualSet {
       band.position.y = ry;
       rightHand.add(band);
     }
+    // Dangling golden martial rings on the upper ferrule
+    for (let r = 0; r < 3; r++) {
+      const ang = (r / 3) * Math.PI * 2;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.012, 6, 14), bronzeMat);
+      ring.position.set(Math.cos(ang) * 0.055, 1.38, Math.sin(ang) * 0.055);
+      ring.rotation.y = ang;
+      rightHand.add(ring);
+    }
 
     const capTop = new THREE.Mesh(new THREE.SphereGeometry(0.044, 8, 8), bronzeMat);
     capTop.position.y = 1.51;
@@ -145,23 +164,31 @@ export function buildWeaponVisual(id: WeaponId): WeaponVisualSet {
       guard.position.y = 0.13;
       target.add(guard);
 
-      // Curved saber profile via 2 angled segments
-      const lower = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.56, 0.02), darkSteelMat);
-      lower.position.set(0.01, 0.42, 0);
-      lower.castShadow = true;
-      target.add(lower);
+      // Sculpted curved broad-bellied Chinese Dao blade via ExtrudeGeometry
+      const daoShape = new THREE.Shape();
+      daoShape.moveTo(-0.028, 0.14);
+      daoShape.quadraticCurveTo(-0.02, 0.62, 0.04, 1.04);
+      daoShape.lineTo(0.14, 1.24);
+      daoShape.quadraticCurveTo(0.15, 0.92, 0.085, 0.54);
+      daoShape.lineTo(0.045, 0.14);
+      daoShape.closePath();
+      const daoGeo = new THREE.ExtrudeGeometry(daoShape, {
+        depth: 0.016,
+        bevelEnabled: true,
+        bevelThickness: 0.005,
+        bevelSize: 0.004,
+        bevelSegments: 2,
+      });
+      daoGeo.translate(0, 0, -0.008);
+      const blade = new THREE.Mesh(daoGeo, steelMat);
+      blade.castShadow = true;
+      target.add(blade);
 
-      const upper = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.48, 0.018), steelMat);
-      upper.position.set(0.055, 0.88, 0);
-      upper.rotation.z = -0.18;
-      upper.castShadow = true;
-      target.add(upper);
-
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.2, 4), steelMat);
-      tip.position.set(0.11, 1.18, 0);
-      tip.rotation.z = -0.28;
-      tip.scale.set(1, 1, 0.3);
-      target.add(tip);
+      // Crimson silk pommel cord
+      const cord = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.18, 6), crimsonMat);
+      cord.position.y = -0.2;
+      cord.rotation.x = Math.PI;
+      target.add(cord);
     };
     makeDao(rightHand);
     makeDao(leftHand);
