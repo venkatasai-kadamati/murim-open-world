@@ -696,7 +696,7 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
   // Qinghe River Town Guardian Lions & Stone Lanterns
   buildGuardianStatue(-8, 30, -0.6);
   buildGuardianStatue(-26, 36, 0.4);
-  buildStoneLantern(-12, 26);
+  buildStoneLantern(-4, 20);
   buildStoneLantern(-22, 42);
 
   // Iron-Blood Fortress Boss Courtyard Guardian Lions & Stone Lanterns
