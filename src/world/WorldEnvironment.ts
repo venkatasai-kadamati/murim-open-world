@@ -7,6 +7,7 @@ import {
   getTerrainNormal,
   getRoadFactor,
   getRiverCenterX,
+  fbm2D,
 } from './TerrainHeight';
 import { getTextureLibrary } from '../textures/ProceduralTextures';
 
@@ -37,32 +38,32 @@ export function createWorldEnvironment(
   const pmremGenerator = new THREE.PMREMGenerator(renderer);
   pmremGenerator.compileEquirectangularShader();
 
-  // ===== 2. Lighting (Sun + Sky Hemisphere + Rim) =====
-  const hemiLight = new THREE.HemisphereLight(0xd9e8f5, 0x3b3529, 0.72);
+  // ===== 2. Cinematic Chiaroscuro Lighting (4096 Shadow Map on Tesla T4) =====
+  const hemiLight = new THREE.HemisphereLight(0xb8cfe0, 0x2b241c, 0.52);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(0xffe1b8, 3.1);
+  const sunLight = new THREE.DirectionalLight(0xffcf94, 3.6);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.mapSize.set(4096, 4096);
   sunLight.shadow.camera.near = 10;
   sunLight.shadow.camera.far = 360;
-  const shadowHalf = 95;
+  const shadowHalf = 92;
   sunLight.shadow.camera.left = -shadowHalf;
   sunLight.shadow.camera.right = shadowHalf;
   sunLight.shadow.camera.top = shadowHalf;
   sunLight.shadow.camera.bottom = -shadowHalf;
-  sunLight.shadow.bias = -0.00045;
-  sunLight.shadow.normalBias = 0.04;
+  sunLight.shadow.bias = -0.00035;
+  sunLight.shadow.normalBias = 0.035;
   scene.add(sunLight);
   scene.add(sunLight.target);
 
-  // Subtle cool mountain bounce fill light
-  const fillLight = new THREE.DirectionalLight(0x88b4cc, 0.45);
-  fillLight.position.set(-140, 80, 120);
+  // Subtle cool mountain sky rim bounce light
+  const fillLight = new THREE.DirectionalLight(0x6b92ad, 0.38);
+  fillLight.position.set(-140, 75, 120);
   scene.add(fillLight);
 
-  // ===== 3. High-Detail 1200x1200m Terrain Mesh with Slope/Altitude Biome Shading =====
-  const segments = 240;
+  // ===== 3. High-Detail 1200x1200m Terrain Mesh with Rich PBR Detail & Biome Shading =====
+  const segments = 256;
   const terrainGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segments, segments);
   terrainGeo.rotateX(-Math.PI / 2);
 
@@ -70,15 +71,16 @@ export function createWorldEnvironment(
   const colors = new Float32Array(posAttr.count * 3);
   const col = new THREE.Color();
 
-  const cGrassValley = new THREE.Color(0x3a5233);
-  const cMossLush = new THREE.Color(0x2c462e);
-  const cBambooFloor = new THREE.Color(0x364d2b);
-  const cRiverPebble = new THREE.Color(0x524c42);
-  const cRoadStone = new THREE.Color(0x7c7260);
-  const cCliffBasalt = new THREE.Color(0x4a4946);
-  const cCrimsonCrag = new THREE.Color(0x5c3a32);
-  const cHighLimestone = new THREE.Color(0x787b78);
-  const cPeakMistSnow = new THREE.Color(0xcbd3d6);
+  // Deep, rich, realistic earthy palette (inspired by dark Eastern mountain realism)
+  const cGrassValley = new THREE.Color(0x2c4223);
+  const cMossLush = new THREE.Color(0x213621);
+  const cBambooFloor = new THREE.Color(0x293e20);
+  const cRiverPebble = new THREE.Color(0x3b352d);
+  const cRoadStone = new THREE.Color(0x5c5345);
+  const cCliffBasalt = new THREE.Color(0x383735);
+  const cCrimsonCrag = new THREE.Color(0x472a23);
+  const cHighLimestone = new THREE.Color(0x5b5f5c);
+  const cPeakMistSnow = new THREE.Color(0xadb8bc);
 
   for (let i = 0; i < posAttr.count; i++) {
     const vx = posAttr.getX(i);
@@ -87,103 +89,107 @@ export function createWorldEnvironment(
     posAttr.setY(i, vy);
 
     const n = getTerrainNormal(vx, vz);
-    const slope = 1.0 - n.ny; // 0 flat, 1 vertical
+    const slope = 1.0 - n.ny;
     const road = getRoadFactor(vx, vz);
 
-    // Biome proximity weights
     const dFort = Math.hypot(vx - 245, vz + 205);
     const fortBlend = Math.max(0, Math.min(1, 1 - (dFort - 70) / 140));
     const dBamboo = Math.hypot(vx + 215, vz - 215);
     const bambooBlend = Math.max(0, Math.min(1, 1 - (dBamboo - 60) / 140));
 
-    // Start with valley grass
-    col.copy(cGrassValley);
+    // Organic macro patch variation across meadows & dirt
+    const patch = fbm2D(vx * 0.025, vz * 0.025, 3) * 0.5 + 0.5;
+    col.copy(cGrassValley).lerp(cMossLush, patch * 0.65);
+
     if (bambooBlend > 0) col.lerp(cBambooFloor, bambooBlend * 0.85);
     if (vy > 18) col.lerp(cMossLush, Math.min(1, (vy - 18) / 35));
 
-    // Wet riverbed & banks
+    // Wet dark riverbed & mossy gravel banks
     if (vy < 2.8) {
-      const bankT = Math.max(0, Math.min(1, (2.8 - vy) / 3.8));
+      const bankT = Math.max(0, Math.min(1, (2.8 - vy) / 3.6));
       col.lerp(cRiverPebble, bankT);
     }
 
-    // Roads & courtyards
-    if (road > 0.05 && vy > 1.0) {
-      col.lerp(cRoadStone, road * 0.88);
+    // Weathered stone & packed-earth pilgrimage roads
+    if (road > 0.04 && vy > 1.0) {
+      col.lerp(cRoadStone, road * 0.85);
     }
 
-    // Steep cliff rock faces
-    if (slope > 0.14) {
-      const rockT = Math.min(1, (slope - 0.14) / 0.24);
+    // Steep stratified cliff rock
+    if (slope > 0.12) {
+      const rockT = Math.min(1, (slope - 0.12) / 0.22);
       const rockColor = fortBlend > 0.2 ? cCrimsonCrag : cCliffBasalt;
       col.lerp(rockColor, rockT);
     }
 
-    // Crimson gorge ground tint around Iron-Blood Fortress
+    // Scorched dark basalt & crimson earth in Iron-Blood Fortress
     if (fortBlend > 0.05) {
-      col.lerp(cCrimsonCrag, fortBlend * 0.52);
+      col.lerp(cCrimsonCrag, fortBlend * 0.62);
     }
 
-    // High mountain limestone & snowy mist peaks
-    if (vy > 72) {
-      col.lerp(cHighLimestone, Math.min(1, (vy - 72) / 45));
+    // High mountain limestone & pale snow ridges
+    if (vy > 75) {
+      col.lerp(cHighLimestone, Math.min(1, (vy - 75) / 45));
     }
-    if (vy > 135 && slope < 0.45) {
-      col.lerp(cPeakMistSnow, Math.min(0.85, (vy - 135) / 55));
+    if (vy > 138 && slope < 0.45) {
+      col.lerp(cPeakMistSnow, Math.min(0.82, (vy - 138) / 55));
     }
 
-    // Subtle micro-variation
-    const micro = Math.sin(vx * 0.13) * Math.cos(vz * 0.13) * 0.035;
-    colors[i * 3] = Math.max(0, Math.min(1, col.r + micro));
-    colors[i * 3 + 1] = Math.max(0, Math.min(1, col.g + micro));
-    colors[i * 3 + 2] = Math.max(0, Math.min(1, col.b + micro));
+    // Subtle crevice AO darkening
+    const ao = 0.88 + 0.16 * n.ny;
+    colors[i * 3] = Math.max(0, Math.min(1, col.r * ao));
+    colors[i * 3 + 1] = Math.max(0, Math.min(1, col.g * ao));
+    colors[i * 3 + 2] = Math.max(0, Math.min(1, col.b * ao));
   }
 
   terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   terrainGeo.computeVertexNormals();
 
-  // Tile procedural normal & roughness across terrain for crisp close-up PBR detail
-  const terrainNormal = tex.cliffRock.normalMap.clone();
+  // Multi-scale procedural PBR detail map + smooth normal & roughness maps
+  const terrainMap = tex.groundDetail.map.clone();
+  terrainMap.needsUpdate = true;
+  terrainMap.repeat.set(96, 96);
+  const terrainNormal = tex.groundDetail.normalMap.clone();
   terrainNormal.needsUpdate = true;
-  terrainNormal.repeat.set(68, 68);
-  const terrainRough = tex.cliffRock.roughnessMap.clone();
+  terrainNormal.repeat.set(96, 96);
+  const terrainRough = tex.groundDetail.roughnessMap.clone();
   terrainRough.needsUpdate = true;
-  terrainRough.repeat.set(68, 68);
+  terrainRough.repeat.set(96, 96);
 
   const terrainMat = new THREE.MeshStandardMaterial({
+    map: terrainMap,
     vertexColors: true,
     normalMap: terrainNormal,
-    normalScale: new THREE.Vector2(1.15, 1.15),
+    normalScale: new THREE.Vector2(0.85, 0.85),
     roughnessMap: terrainRough,
-    roughness: 0.92,
+    roughness: 0.94,
     metalness: 0.04,
   });
 
   const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
   terrainMesh.receiveShadow = true;
-  terrainMesh.castShadow = false;
   scene.add(terrainMesh);
 
-  // ===== 4. Animated Jade River Water =====
+  // ===== 4. Deep Emerald Jade River Water =====
   const waterGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, 1, 1);
   waterGeo.rotateX(-Math.PI / 2);
   const waterNormal = tex.waterNormal.clone();
   waterNormal.needsUpdate = true;
-  waterNormal.repeat.set(36, 36);
+  waterNormal.repeat.set(42, 42);
 
   const waterMat = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color(0x164446),
-    emissive: new THREE.Color(0x061a1c),
-    emissiveIntensity: 0.35,
+    color: new THREE.Color(0x0d2f31),
+    emissive: new THREE.Color(0x031113),
+    emissiveIntensity: 0.3,
     normalMap: waterNormal,
-    normalScale: new THREE.Vector2(0.55, 0.55),
-    roughness: 0.14,
-    metalness: 0.12,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.12,
-    reflectivity: 0.9,
+    normalScale: new THREE.Vector2(0.48, 0.48),
+    roughness: 0.11,
+    metalness: 0.16,
+    clearcoat: 0.92,
+    clearcoatRoughness: 0.08,
+    reflectivity: 0.95,
     transparent: true,
-    opacity: 0.88,
+    opacity: 0.9,
   });
 
   const waterMesh = new THREE.Mesh(waterGeo, waterMat);
@@ -191,18 +197,18 @@ export function createWorldEnvironment(
   waterMesh.receiveShadow = true;
   scene.add(waterMesh);
 
-  // ===== 5. Cascading Mountain Waterfall near Jade-Mist Temple =====
-  const wfX = getRiverCenterX(-235) - 6;
-  const wfZ = -238;
-  const waterfallGeo = new THREE.CylinderGeometry(4.5, 8.2, 48, 18, 1, true, 0, Math.PI);
+  // ===== 5. Cascading Mountain Waterfall at the Eastern Cliff of Jade-Mist Mountain =====
+  const wfX = getRiverCenterX(-220) - 4;
+  const wfZ = -228;
+  const waterfallGeo = new THREE.CylinderGeometry(4.2, 7.5, 42, 18, 1, true, 0, Math.PI);
   const wfCanvas = document.createElement('canvas');
   wfCanvas.width = 128;
   wfCanvas.height = 256;
   const wfCtx = wfCanvas.getContext('2d')!;
   const grad = wfCtx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, 'rgba(215, 240, 245, 0.88)');
-  grad.addColorStop(0.5, 'rgba(170, 220, 228, 0.68)');
-  grad.addColorStop(1, 'rgba(235, 248, 250, 0.92)');
+  grad.addColorStop(0, 'rgba(205, 232, 238, 0.85)');
+  grad.addColorStop(0.5, 'rgba(150, 208, 218, 0.65)');
+  grad.addColorStop(1, 'rgba(225, 244, 248, 0.9)');
   wfCtx.fillStyle = grad;
   wfCtx.fillRect(0, 0, 128, 256);
   for (let i = 0; i < 160; i++) {
@@ -214,27 +220,27 @@ export function createWorldEnvironment(
   const wfMat = new THREE.MeshStandardMaterial({
     map: wfTex,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.76,
     roughness: 0.25,
-    emissive: new THREE.Color(0x90b8c2),
-    emissiveIntensity: 0.28,
+    emissive: new THREE.Color(0x7ca6b2),
+    emissiveIntensity: 0.24,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
   const waterfall = new THREE.Mesh(waterfallGeo, wfMat);
-  waterfall.position.set(wfX, 22, wfZ);
-  waterfall.rotation.y = 0.55;
+  waterfall.position.set(wfX, 18, wfZ);
+  waterfall.rotation.y = 0.45;
   scene.add(waterfall);
 
-  // ===== 6. Drifting Valley & Mountain Mist Layers =====
+  // ===== 6. Subtle Layered Mountain Sea-of-Clouds Mist =====
   const mistCanvas = document.createElement('canvas');
   mistCanvas.width = 256;
   mistCanvas.height = 256;
   const mCtx = mistCanvas.getContext('2d')!;
   const mGrad = mCtx.createRadialGradient(128, 128, 12, 128, 128, 128);
-  mGrad.addColorStop(0, 'rgba(230, 236, 238, 0.34)');
-  mGrad.addColorStop(0.55, 'rgba(218, 226, 230, 0.14)');
-  mGrad.addColorStop(1, 'rgba(210, 220, 225, 0.0)');
+  mGrad.addColorStop(0, 'rgba(218, 224, 228, 0.26)');
+  mGrad.addColorStop(0.55, 'rgba(198, 208, 214, 0.11)');
+  mGrad.addColorStop(1, 'rgba(190, 200, 208, 0.0)');
   mCtx.fillStyle = mGrad;
   mCtx.fillRect(0, 0, 256, 256);
   const mistTex = new THREE.CanvasTexture(mistCanvas);
@@ -242,22 +248,19 @@ export function createWorldEnvironment(
   const mistMat = new THREE.MeshBasicMaterial({
     map: mistTex,
     transparent: true,
-    opacity: 0.55,
+    opacity: 0.42,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
 
   const mistPlanes: THREE.Mesh[] = [];
   const mistConfigs = [
-    { x: -180, y: 28, z: -175, s: 220 },
-    { x: -245, y: 42, z: -240, s: 200 },
-    { x: 185, y: 22, z: -145, s: 190 },
-    { x: -185, y: 16, z: 200, s: 220 },
-    { x: 15, y: 9, z: 65, s: 160 },
-    { x: -75, y: 20, z: -85, s: 185 },
-    { x: 250, y: 34, z: -215, s: 170 },
-    { x: -320, y: 68, z: -280, s: 260 },
-    { x: 310, y: 62, z: -260, s: 250 },
+    { x: -165, y: 26, z: -155, s: 210 },
+    { x: -255, y: 40, z: -245, s: 195 },
+    { x: 185, y: 20, z: -145, s: 185 },
+    { x: -195, y: 15, z: 205, s: 205 },
+    { x: -320, y: 64, z: -280, s: 260 },
+    { x: 310, y: 58, z: -260, s: 250 },
   ];
   const mistGeo = new THREE.PlaneGeometry(1, 1);
   mistGeo.rotateX(-Math.PI / 2);
@@ -266,13 +269,13 @@ export function createWorldEnvironment(
     m.position.set(mc.x, mc.y, mc.z);
     m.scale.set(mc.s, 1, mc.s);
     m.userData.baseX = mc.x;
-    m.userData.speed = 1.2 + Math.random() * 1.4;
+    m.userData.speed = 1.1 + Math.random() * 1.2;
     m.userData.phase = Math.random() * Math.PI * 2;
     scene.add(m);
     mistPlanes.push(m);
   }
 
-  // ===== 7. Time-of-Day Presets (Golden Hour / Jade Mist / Crimson Dusk) =====
+  // ===== 7. Atmospheric Time-of-Day Presets =====
   let currentPreset: TimePreset = 'golden';
   const sunDirection = new THREE.Vector3();
   let envRT: THREE.WebGLRenderTarget | null = null;
@@ -281,51 +284,51 @@ export function createWorldEnvironment(
     currentPreset = preset;
     const uniforms = sky.material.uniforms;
 
-    let elevation = 18;
+    let elevation = 14;
     let azimuth = 148;
     if (preset === 'golden') {
-      elevation = 16;
+      elevation = 13.5;
       azimuth = 146;
-      uniforms['turbidity'].value = 7.5;
-      uniforms['rayleigh'].value = 2.1;
-      uniforms['mieCoefficient'].value = 0.0065;
-      uniforms['mieDirectionalG'].value = 0.84;
-      sunLight.color.setHex(0xffd7a1);
-      sunLight.intensity = 3.35;
-      hemiLight.color.setHex(0xd0e2f0);
-      hemiLight.groundColor.setHex(0x3f3327);
-      hemiLight.intensity = 0.78;
-      scene.fog = new THREE.FogExp2(0xbfb9ab, 0.00175);
-      mistMat.opacity = 0.48;
+      uniforms['turbidity'].value = 8.2;
+      uniforms['rayleigh'].value = 2.4;
+      uniforms['mieCoefficient'].value = 0.007;
+      uniforms['mieDirectionalG'].value = 0.86;
+      sunLight.color.setHex(0xffcb8a);
+      sunLight.intensity = 3.7;
+      hemiLight.color.setHex(0x9fb8cc);
+      hemiLight.groundColor.setHex(0x2b2218);
+      hemiLight.intensity = 0.52;
+      scene.fog = new THREE.FogExp2(0x8e918b, 0.00145);
+      mistMat.opacity = 0.38;
     } else if (preset === 'mist') {
-      elevation = 32;
+      elevation = 28;
       azimuth = 128;
-      uniforms['turbidity'].value = 4.2;
-      uniforms['rayleigh'].value = 1.5;
-      uniforms['mieCoefficient'].value = 0.004;
-      uniforms['mieDirectionalG'].value = 0.76;
-      sunLight.color.setHex(0xf6f8f5);
-      sunLight.intensity = 2.65;
-      hemiLight.color.setHex(0xdbe8ec);
-      hemiLight.groundColor.setHex(0x344237);
-      hemiLight.intensity = 0.92;
-      scene.fog = new THREE.FogExp2(0xbecbd0, 0.0023);
-      mistMat.opacity = 0.68;
+      uniforms['turbidity'].value = 4.5;
+      uniforms['rayleigh'].value = 1.6;
+      uniforms['mieCoefficient'].value = 0.0045;
+      uniforms['mieDirectionalG'].value = 0.78;
+      sunLight.color.setHex(0xf0f4f2);
+      sunLight.intensity = 2.95;
+      hemiLight.color.setHex(0xb8ccd4);
+      hemiLight.groundColor.setHex(0x253028);
+      hemiLight.intensity = 0.65;
+      scene.fog = new THREE.FogExp2(0x95a5ab, 0.00185);
+      mistMat.opacity = 0.54;
     } else {
       // Crimson Dusk
-      elevation = 7.5;
+      elevation = 6.5;
       azimuth = 162;
-      uniforms['turbidity'].value = 10.0;
-      uniforms['rayleigh'].value = 3.2;
-      uniforms['mieCoefficient'].value = 0.009;
+      uniforms['turbidity'].value = 10.5;
+      uniforms['rayleigh'].value = 3.4;
+      uniforms['mieCoefficient'].value = 0.0095;
       uniforms['mieDirectionalG'].value = 0.88;
-      sunLight.color.setHex(0xff9b63);
-      sunLight.intensity = 2.95;
-      hemiLight.color.setHex(0x8a7d96);
-      hemiLight.groundColor.setHex(0x281e1c);
-      hemiLight.intensity = 0.65;
-      scene.fog = new THREE.FogExp2(0x8f6b5c, 0.0021);
-      mistMat.opacity = 0.44;
+      sunLight.color.setHex(0xff8e52);
+      sunLight.intensity = 3.2;
+      hemiLight.color.setHex(0x6e6580);
+      hemiLight.groundColor.setHex(0x1f1715);
+      hemiLight.intensity = 0.45;
+      scene.fog = new THREE.FogExp2(0x6b4f45, 0.00175);
+      mistMat.opacity = 0.34;
     }
 
     const phi = THREE.MathUtils.degToRad(90 - elevation);
@@ -333,7 +336,6 @@ export function createWorldEnvironment(
     sunDirection.setFromSphericalCoords(1, phi, theta);
     uniforms['sunPosition'].value.copy(sunDirection);
 
-    // Rebuild PMREM from the sky for realistic metallic/water IBL
     const skyOnlyScene = new THREE.Scene();
     const skyClone = new Sky();
     skyClone.scale.setScalar(100);
@@ -347,13 +349,12 @@ export function createWorldEnvironment(
     if (envRT) envRT.dispose();
     envRT = pmremGenerator.fromScene(skyOnlyScene, 0.04);
     scene.environment = envRT.texture;
-    scene.environmentIntensity = 0.72;
+    scene.environmentIntensity = 0.62;
   }
 
   setTimePreset('golden');
 
   function update(dt: number, elapsed: number, playerPos: THREE.Vector3): void {
-    // Keep directional shadow frustum tightly centered on the player for crisp real-time shadows anywhere in the 1200m world
     const shadowDist = 145;
     sunLight.position.set(
       playerPos.x + sunDirection.x * shadowDist,
@@ -363,14 +364,10 @@ export function createWorldEnvironment(
     sunLight.target.position.set(playerPos.x, playerPos.y, playerPos.z);
     sunLight.target.updateMatrixWorld();
 
-    // Animate river water normal flow
     waterNormal.offset.x = elapsed * 0.018;
     waterNormal.offset.y = -elapsed * 0.032;
-
-    // Animate waterfall cascade
     wfTex.offset.y = elapsed * 0.85;
 
-    // Drift valley mist planes
     for (let i = 0; i < mistPlanes.length; i++) {
       const m = mistPlanes[i];
       m.position.x = m.userData.baseX + Math.sin(elapsed * 0.05 * m.userData.speed + m.userData.phase) * 28;

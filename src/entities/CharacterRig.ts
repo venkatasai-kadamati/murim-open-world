@@ -80,6 +80,19 @@ export class CharacterRig {
       roughness: 0.78,
     });
 
+    // Grounded contact shadow disc so characters never look floaty
+    const shadowGeo = new THREE.CircleGeometry(0.55, 16);
+    shadowGeo.rotateX(-Math.PI / 2);
+    const shadowMat = new THREE.MeshBasicMaterial({
+      color: 0x050608,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+    });
+    const contactShadow = new THREE.Mesh(shadowGeo, shadowMat);
+    contactShadow.position.y = 0.03;
+    this.root.add(contactShadow);
+
     // Hips root at y = 0.96
     this.hips.position.y = 0.96;
     this.root.add(this.hips);
@@ -169,6 +182,19 @@ export class CharacterRig {
     this.hairRibbon = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.44, 0.015), trimMat);
     this.hairRibbon.position.set(0, 0.14, -0.17);
     this.head.add(this.hairRibbon);
+
+    // Iconic woven bamboo conical Jianghu hat (douli) for Iron-Mountain Vagabond
+    if (p.id === 'tie_cang' && p.shoulderScale < 1.2) {
+      const hatMat = new THREE.MeshStandardMaterial({
+        color: 0x6b5638,
+        roughness: 0.88,
+        metalness: 0.04,
+      });
+      const douli = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.19, 14), hatMat);
+      douli.position.set(0, 0.34, 0);
+      douli.castShadow = true;
+      this.head.add(douli);
+    }
 
     // Arms (Left & Right)
     const buildArm = (

@@ -258,11 +258,14 @@ export class HudController {
       }
     }
 
+    const placedX: number[] = [];
     for (const poi of POINTS_OF_INTEREST) {
       const ang = Math.atan2(poi.x - playerX, poi.z - playerZ);
       const diff = wrapAngle(ang - cameraYaw);
-      if (Math.abs(diff) < fovRad * 0.6) {
+      if (Math.abs(diff) < fovRad * 0.56) {
         const px = width * 0.5 - (diff / fovRad) * width;
+        if (placedX.some((ox) => Math.abs(ox - px) < 58)) continue;
+        placedX.push(px);
         html += `<span class="compass-mark poi" style="left:${px.toFixed(1)}px">◆ ${poi.shortLabel}</span>`;
       }
     }

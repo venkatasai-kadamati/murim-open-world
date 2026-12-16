@@ -2,7 +2,6 @@ export const WORLD_SIZE = 1200;
 export const WORLD_HALF = WORLD_SIZE * 0.5;
 export const WATER_Y = 0.0;
 
-// Deterministic 2D value noise for seamless terrain queries
 function hash2i(x: number, z: number): number {
   let n = Math.imul(x, 374761393) + Math.imul(z, 668265263);
   n = (n ^ (n >>> 13)) * 1274126177;
@@ -61,28 +60,22 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 
 /**
  * Centerline X of the winding Jade River as a function of Z.
- * Flows from NW mountain waterfall (-250, -255) through Qinghe River Town (0, 45) out SE (350, 500).
+ * Flows from the northern mountain gorge (x≈-45, z=-250) cleanly EAST of Jade-Mist Temple (-220,-225),
+ * curves gracefully through Qinghe River Town (x≈12, z=45), and exits SE.
  */
 export function getRiverCenterX(z: number): number {
-  const baseSlope = z * 0.56 - 22;
+  const baseSlope = z * 0.34 + 6;
   const meander =
-    Math.sin(z * 0.0095 + 0.4) * 58 +
-    Math.sin(z * 0.022 - 0.8) * 18;
+    Math.sin(z * 0.009 + 0.35) * 44 +
+    Math.sin(z * 0.021 - 0.6) * 14;
   return baseSlope + meander;
 }
 
 export function getRiverWidth(z: number): number {
-  // Wider in Qinghe River Town valley, narrower in upper gorge
-  const townBoost = Math.exp(-Math.pow((z - 45) / 140, 2)) * 12;
-  return 18 + townBoost;
+  const townBoost = Math.exp(-Math.pow((z - 45) / 145, 2)) * 11;
+  return 16 + townBoost;
 }
 
-/**
- * Distance from the winding pilgrimage road connecting:
- * Town (0, 45) -> NW Foothills (-105, -80) -> Temple (-220, -225)
- * Town (0, 45) -> NE Gorge Bridge (155, -110) -> Fortress (245, -205)
- * Town (0, 45) -> SW Bamboo Road (-130, 145) -> Shrine (-245, 255)
- */
 function distToSegment(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
   const dx = bx - ax;
   const dz = bz - az;
@@ -94,13 +87,13 @@ function distToSegment(px: number, pz: number, ax: number, az: number, bx: numbe
 
 export function getRoadFactor(x: number, z: number): number {
   const segs: [number, number, number, number][] = [
-    [0, 45, -60, -20],
-    [-60, -20, -135, -115],
-    [-135, -115, -220, -225],
-    [0, 45, 95, -35],
+    [-12, 35, -75, -25],
+    [-75, -25, -145, -120],
+    [-145, -120, -220, -225],
+    [-12, 35, 95, -35],
     [95, -35, 175, -130],
     [175, -130, 245, -205],
-    [0, 45, -105, 125],
+    [-12, 35, -105, 125],
     [-105, 125, -245, 255],
   ];
   let minD = 9999;
@@ -109,65 +102,60 @@ export function getRoadFactor(x: number, z: number): number {
     const d = distToSegment(x, z, s[0], s[1], s[2], s[3]);
     if (d < minD) minD = d;
   }
-  return 1.0 - smoothstep(3.5, 9.0, minD);
+  return 1.0 - smoothstep(3.5, 9.5, minD);
 }
 
-/**
- * Main continuous world height function (meters).
- * Deterministic and fast so terrain mesh, foliage placement, architecture, and player/enemy physics all agree.
- */
 export function getTerrainHeight(x: number, z: number): number {
   // Base rolling Murim valleys & foothills
-  let h = 11.0 + fbm2D(x * 0.0028, z * 0.0028, 5) * 26.0;
+  let h = 10.5 + fbm2D(x * 0.0028, z * 0.0028, 5) * 24.0;
   h += ridgedNoise2D(x * 0.0052 + 17.3, z * 0.0052 - 9.1, 3) * 14.0;
 
-  // 1. Qinghe River Town valley — gentle flat riverfront terraces around (0, 45)
+  // 1. Qinghe River Town valley — gentle terraced riverbanks around (0, 45)
   const dTown = Math.hypot(x - 0, z - 45);
   const townMask = 1.0 - smoothstep(55, 155, dTown);
-  const townTarget = 3.6 + fbm2D(x * 0.015, z * 0.015, 2) * 0.55;
+  const townTarget = 3.8 + fbm2D(x * 0.015, z * 0.015, 2) * 0.45;
   h = h * (1 - townMask) + townTarget * townMask;
 
   // 2. Jade-Mist Mountain Temple (NW High Peak) around (-220, -225)
   const dTemple = Math.hypot(x + 220, z + 225);
-  const templeMountain = Math.exp(-Math.pow(dTemple / 185, 2)) * 56.0;
+  const templeMountain = Math.exp(-Math.pow(dTemple / 175, 2)) * 54.0;
   h += templeMountain;
-  // Flatten the temple courtyard summit plateau at y = 56
-  const templePlateau = 1.0 - smoothstep(36, 72, dTemple);
+  // Wide flat terraced temple courtyard summit at y = 56
+  const templePlateau = 1.0 - smoothstep(42, 84, dTemple);
   h = h * (1 - templePlateau) + 56.0 * templePlateau;
 
   // 3. Iron-Blood Fortress (NE Crimson Crags) around (245, -205)
   const dFort = Math.hypot(x - 245, z + 205);
   const fortCrag = Math.exp(-Math.pow(dFort / 175, 2)) * 38.0;
-  h += fortCrag + ridgedNoise2D(x * 0.014, z * 0.014, 3) * 12.0 * Math.exp(-Math.pow(dFort / 220, 2));
-  // Flatten fortress courtyard + boss arena at y = 42
-  const fortPlateau = 1.0 - smoothstep(42, 82, dFort);
+  h += fortCrag + ridgedNoise2D(x * 0.014, z * 0.014, 3) * 10.0 * Math.exp(-Math.pow(dFort / 220, 2));
+  const fortPlateau = 1.0 - smoothstep(46, 86, dFort);
   h = h * (1 - fortPlateau) + 42.0 * fortPlateau;
 
   // 4. Whispering Bamboo Sea (SW rolling hills + ancient shrine clearing)
   const dShrine = Math.hypot(x + 245, z - 255);
-  const shrineClearing = 1.0 - smoothstep(18, 46, dShrine);
+  const shrineClearing = 1.0 - smoothstep(20, 48, dShrine);
   h = h * (1 - shrineClearing) + 15.0 * shrineClearing;
 
-  // 5. Carve the winding Jade River channel (stops near NW mountain waterfall pool)
-  if (z > -265) {
+  // 5. Carve the winding Jade River channel (protected from ever cutting Temple or Fortress plateaus!)
+  if (z > -255) {
     const riverX = getRiverCenterX(z);
     const riverW = getRiverWidth(z);
     const distR = Math.abs(x - riverX);
     const carve = 1.0 - smoothstep(riverW * 0.45, riverW * 1.65, distR);
-    // Keep river bed at -4.5m below WATER_Y (0.0)
-    const fadeStart = smoothstep(-265, -220, z);
-    const effectiveCarve = carve * fadeStart;
-    // Don't carve the elevated temple summit
-    const riverBed = -4.6 + Math.sin(z * 0.05) * 0.4;
+    const fadeStart = smoothstep(-255, -205, z);
+    const templeProtect = smoothstep(95, 130, dTemple);
+    const fortProtect = smoothstep(95, 130, dFort);
+    const effectiveCarve = carve * fadeStart * templeProtect * fortProtect;
+    const riverBed = -4.5 + Math.sin(z * 0.05) * 0.35;
     h = h * (1 - effectiveCarve) + riverBed * effectiveCarve;
   }
 
-  // 6. Towering Cloud-Split Karst/Granite Peaks around outer ring (r > 390m)
+  // 6. Towering Cloud-Split Karst/Granite Peaks around outer ring (r > 380m)
   const rEdge = Math.hypot(x, z);
-  if (rEdge > 370) {
-    const ring = smoothstep(370, 560, rEdge);
+  if (rEdge > 380) {
+    const ring = smoothstep(380, 560, rEdge);
     const spires = ridgedNoise2D(x * 0.0085 + 3.1, z * 0.0085 - 5.4, 4);
-    h += ring * (48.0 + spires * 135.0);
+    h += ring * (54.0 + spires * 145.0);
   }
 
   return h;
@@ -186,9 +174,6 @@ export function getTerrainNormal(x: number, z: number): { nx: number; ny: number
   return { nx: nx * inv, ny: ny * inv, nz: nz * inv };
 }
 
-/**
- * Walkable height including stone bridges over the Jade River so player & NPCs cross smoothly!
- */
 export interface BridgeDef {
   x: number;
   z: number;
@@ -204,20 +189,20 @@ export const WORLD_BRIDGES: BridgeDef[] = [
   {
     x: getRiverCenterX(36),
     z: 36,
-    length: 52,
+    length: 50,
     width: 8.5,
-    yaw: 0.25,
-    deckY: 3.4,
+    yaw: 0.22,
+    deckY: 3.6,
     archHeight: 3.2,
   },
-  // South Qinghe wooden-and-stone dock bridge
+  // South Qinghe dock bridge
   {
     x: getRiverCenterX(96),
     z: 96,
-    length: 48,
+    length: 46,
     width: 6.5,
-    yaw: 0.42,
-    deckY: 3.1,
+    yaw: 0.34,
+    deckY: 3.3,
     archHeight: 2.3,
   },
   // Northern Gorge bridge toward Iron-Blood Fortress
@@ -226,8 +211,8 @@ export const WORLD_BRIDGES: BridgeDef[] = [
     z: -85,
     length: 46,
     width: 7.5,
-    yaw: 0.35,
-    deckY: 8.5,
+    yaw: 0.26,
+    deckY: 8.8,
     archHeight: 2.8,
   },
 ];
@@ -243,7 +228,7 @@ export function getWalkableHeight(x: number, z: number): number {
     const lx = dx * cos - dz * sin;
     const lz = dx * sin + dz * cos;
     if (Math.abs(lx) <= b.length * 0.5 && Math.abs(lz) <= b.width * 0.55) {
-      const t = lx / (b.length * 0.5); // -1..1
+      const t = lx / (b.length * 0.5);
       const arch = Math.cos(t * Math.PI * 0.5) * b.archHeight;
       const bridgeY = b.deckY + arch;
       if (bridgeY > h) h = bridgeY;

@@ -272,7 +272,7 @@ export class MurimGame {
   }
 
   private updateTitleCamera(dt: number): void {
-    // Dramatic rotating showcase on the Qinghe stone courtyard with river bridge & misty temple peaks behind
+    // Dramatic hero-framed showcase: hero stands prominently in the upper-center viewport above the select bar
     this.playerYaw += dt * 0.25;
     this.playerRig.root.position.copy(this.playerPos);
     this.playerRig.root.rotation.y = this.playerYaw;
@@ -289,13 +289,14 @@ export class MurimGame {
       weapon: this.activeWeapon,
     });
 
-    const camAngle = -0.55 + Math.sin(this.elapsed * 0.18) * 0.22;
+    const camAngle = -0.35 + Math.sin(this.elapsed * 0.16) * 0.18;
     this.camera.position.set(
-      this.playerPos.x + Math.sin(camAngle) * 4.4,
-      this.playerPos.y + 1.85,
-      this.playerPos.z + Math.cos(camAngle) * 4.4
+      this.playerPos.x + Math.sin(camAngle) * 3.8,
+      this.playerPos.y + 1.45,
+      this.playerPos.z + Math.cos(camAngle) * 3.8
     );
-    this.camera.lookAt(this.playerPos.x - 0.6, this.playerPos.y + 1.35, this.playerPos.z - 2.0);
+    // Look slightly below the hero so the hero sits cleanly in the upper half of the frame above the UI panel
+    this.camera.lookAt(this.playerPos.x, this.playerPos.y + 0.55, this.playerPos.z);
   }
 
   private updateGameplay(dt: number): void {

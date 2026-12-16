@@ -35,8 +35,24 @@ export class CombatVFX {
   private trailMesh: THREE.Mesh;
   private trailActive = false;
 
+  private shockwaveTex: THREE.CanvasTexture;
+
   constructor(scene: THREE.Scene) {
     this.scene = scene;
+
+    // Soft glowing radial Qi energy wave texture
+    const sc = document.createElement('canvas');
+    sc.width = sc.height = 256;
+    const sctx = sc.getContext('2d')!;
+    const grad = sctx.createRadialGradient(128, 128, 42, 128, 128, 124);
+    grad.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+    grad.addColorStop(0.55, 'rgba(255,255,255,0.12)');
+    grad.addColorStop(0.76, 'rgba(255,255,255,0.92)');
+    grad.addColorStop(0.88, 'rgba(255,255,255,0.45)');
+    grad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+    sctx.fillStyle = grad;
+    sctx.fillRect(0, 0, 256, 256);
+    this.shockwaveTex = new THREE.CanvasTexture(sc);
 
     // Build ribbon buffer geometry (2 verts per segment)
     const vertCount = this.trailSegments * 2;
@@ -134,18 +150,19 @@ export class CombatVFX {
   }
 
   public spawnShockwave(origin: THREE.Vector3, colorHex: number, maxScale = 6.5): void {
-    const geo = new THREE.RingGeometry(0.55, 0.95, 28);
+    const geo = new THREE.PlaneGeometry(2.4, 2.4);
     geo.rotateX(-Math.PI / 2);
     const mat = new THREE.MeshBasicMaterial({
+      map: this.shockwaveTex,
       color: colorHex,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.92,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(origin.x, origin.y + 0.18, origin.z);
+    mesh.position.set(origin.x, origin.y + 0.22, origin.z);
     this.scene.add(mesh);
     this.rings.push({ mesh, age: 0, maxAge: 0.45, maxScale });
   }

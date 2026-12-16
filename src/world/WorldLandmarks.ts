@@ -91,31 +91,48 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
   });
 
   const flameMat = new THREE.MeshBasicMaterial({
-    color: 0xffaa3b,
+    map: tex.fireSprite,
     transparent: true,
-    opacity: 0.9,
+    opacity: 0.94,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
   });
 
-  // ===== Helper: Curved-Eave Chinese Roof Tier =====
+  // ===== Helper: Concave Swept Chinese Pagoda Roof Tier =====
   function buildCurvedRoof(width: number, depth: number, height: number, mat: THREE.Material): THREE.Group {
     const g = new THREE.Group();
-    // Main sloped hip roof
-    const mainGeo = new THREE.ConeGeometry(Math.max(width, depth) * 0.74, height, 4);
-    mainGeo.rotateY(Math.PI / 4);
-    mainGeo.scale(width / Math.max(width, depth), 1, depth / Math.max(width, depth));
-    const main = new THREE.Mesh(mainGeo, mat);
-    main.position.y = height * 0.5;
-    main.castShadow = true;
-    main.receiveShadow = true;
-    g.add(main);
+    const maxDim = Math.max(width, depth);
+    const sx = width / maxDim;
+    const sz = depth / maxDim;
 
-    // Swept eaves overhang rim
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(width * 1.12, 0.24, depth * 1.12), woodMat);
-    rim.position.y = 0.08;
+    // Lower flared eaves skirt (wider, gentler slope -> creates authentic concave sweep!)
+    const lowerGeo = new THREE.CylinderGeometry(maxDim * 0.48, maxDim * 0.78, height * 0.42, 4);
+    lowerGeo.rotateY(Math.PI / 4);
+    lowerGeo.scale(sx, 1, sz);
+    const lower = new THREE.Mesh(lowerGeo, mat);
+    lower.position.y = height * 0.21;
+    lower.castShadow = true;
+    lower.receiveShadow = true;
+    g.add(lower);
+
+    // Upper steeper hip roof crown
+    const upperGeo = new THREE.ConeGeometry(maxDim * 0.49, height * 0.68, 4);
+    upperGeo.rotateY(Math.PI / 4);
+    upperGeo.scale(sx, 1, sz);
+    const upper = new THREE.Mesh(upperGeo, mat);
+    upper.position.y = height * 0.42 + height * 0.34;
+    upper.castShadow = true;
+    upper.receiveShadow = true;
+    g.add(upper);
+
+    // Ornate carved timber bracket eaves beam (dougong tier)
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(width * 1.06, 0.28, depth * 1.06), woodMat);
+    rim.position.y = 0.04;
     rim.castShadow = true;
     g.add(rim);
 
-    // Upturned corner horn tips (iconic Jianghu eaves)
+    // Upturned curved corner ridge horns
     const corners: [number, number][] = [
       [-width * 0.56, -depth * 0.56],
       [width * 0.56, -depth * 0.56],
@@ -123,16 +140,16 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
       [width * 0.56, depth * 0.56],
     ];
     for (const [cx, cz] of corners) {
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.15, 4), mat);
-      tip.position.set(cx, 0.45, cz);
-      tip.rotation.z = cx > 0 ? -0.55 : 0.55;
-      tip.rotation.x = cz > 0 ? 0.55 : -0.55;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.35, 4), mat);
+      tip.position.set(cx, 0.42, cz);
+      tip.rotation.z = cx > 0 ? -0.68 : 0.68;
+      tip.rotation.x = cz > 0 ? 0.68 : -0.68;
       g.add(tip);
     }
 
-    // Ridge beam
-    const ridge = new THREE.Mesh(new THREE.BoxGeometry(width * 0.52, 0.34, 0.36), bronzeMat);
-    ridge.position.y = height + 0.08;
+    // Bronze ornamental ridge beam
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(width * 0.42, 0.32, 0.32), bronzeMat);
+    ridge.position.y = height * 1.06;
     g.add(ridge);
 
     return g;
@@ -292,18 +309,30 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
     bowl.position.y = 1.45;
     g.add(bowl);
 
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.2, 6), flameMat);
-    flame.position.y = 2.15;
-    g.add(flame);
+    // Layered crossed additive fire billboards instead of primitive solid cone
+    const flameGroup = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.9), flameMat);
+    flameGroup.position.y = 2.35;
+    const flameCross = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.9), flameMat);
+    flameCross.rotation.y = Math.PI * 0.5;
+    flameGroup.add(flameCross);
+    g.add(flameGroup);
+
+    // Glowing coal bed inside bowl
+    const coals = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.68, 0.68, 0.12, 8),
+      new THREE.MeshBasicMaterial({ color: 0xff621a })
+    );
+    coals.position.y = 1.72;
+    g.add(coals);
 
     let light: THREE.PointLight | undefined;
     if (withLight) {
-      light = new THREE.PointLight(0xff7d2b, 18, 24, 1.7);
-      light.position.y = 2.5;
+      light = new THREE.PointLight(0xff7d2b, 20, 26, 1.7);
+      light.position.y = 2.6;
       g.add(light);
     }
 
-    animatedFlames.push({ mesh: flame, light, baseY: 2.15, phase: x * 0.3 + z * 0.2 });
+    animatedFlames.push({ mesh: flameGroup, light, baseY: 2.35, phase: x * 0.3 + z * 0.2 });
     scene.add(g);
   }
 
@@ -480,6 +509,16 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
   });
 
   // ===== 3. JADE-MIST MOUNTAIN TEMPLE (NW High Peak, x≈-220, z≈-225) =====
+  // Carved ancient stone courtyard terrace paving
+  const templeFloorMat = stoneMat.clone();
+  templeFloorMat.map = tex.stoneBrick.map.clone();
+  templeFloorMat.map.repeat.set(14, 14);
+  templeFloorMat.map.needsUpdate = true;
+  const templeTerrace = new THREE.Mesh(new THREE.CylinderGeometry(38, 41, 1.4, 24), templeFloorMat);
+  templeTerrace.position.set(-220, 55.4, -225);
+  templeTerrace.receiveShadow = true;
+  scene.add(templeTerrace);
+
   // Three ceremonial pilgrimage Paifang gates ascending the mountain road
   buildPaifang(-115, -92, 0.78, 10, lacquerMat);
   buildPaifang(-158, -146, 0.78, 10, lacquerMat);

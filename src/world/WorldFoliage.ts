@@ -10,7 +10,6 @@ import {
 } from './TerrainHeight';
 import { getTextureLibrary } from '../textures/ProceduralTextures';
 
-// Deterministic PRNG so the forest layout is reproducible and stable
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return function () {
@@ -22,6 +21,53 @@ function mulberry32(seed: number): () => number {
   };
 }
 
+// Merge multiple non-indexed or indexed BufferGeometries with matching pos/normal/uv
+function mergeCardGeometries(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  let totalVerts = 0;
+  let totalIdx = 0;
+  for (const g of geos) {
+    totalVerts += g.attributes.position.count;
+    totalIdx += g.index ? g.index.count : g.attributes.position.count;
+  }
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const uvs = new Float32Array(totalVerts * 2);
+  const indices = new Uint32Array(totalIdx);
+
+  let vOffset = 0;
+  let iOffset = 0;
+  for (const g of geos) {
+    const pos = g.attributes.position;
+    const norm = g.attributes.normal;
+    const uv = g.attributes.uv;
+    positions.set(pos.array as Float32Array, vOffset * 3);
+    normals.set(norm.array as Float32Array, vOffset * 3);
+    uvs.set(uv.array as Float32Array, vOffset * 2);
+
+    if (g.index) {
+      const idx = g.index.array;
+      for (let k = 0; k < idx.length; k++) {
+        indices[iOffset + k] = idx[k] + vOffset;
+      }
+      iOffset += idx.length;
+    } else {
+      for (let k = 0; k < pos.count; k++) {
+        indices[iOffset + k] = k + vOffset;
+      }
+      iOffset += pos.count;
+    }
+    vOffset += pos.count;
+    g.dispose();
+  }
+
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  merged.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  merged.setIndex(new THREE.BufferAttribute(indices, 1));
+  return merged;
+}
+
 export interface WorldFoliageHandle {
   update: (elapsed: number, playerPos: THREE.Vector3) => void;
 }
@@ -30,139 +76,162 @@ export function createWorldFoliage(scene: THREE.Scene): WorldFoliageHandle {
   const rand = mulberry32(20261216);
   const tex = getTextureLibrary();
   const dummy = new THREE.Object3D();
+  const colorVar = new THREE.Color();
 
-  // Helper to keep architecture plazas clear
   function isInsidePlaza(x: number, z: number): boolean {
-    if (Math.hypot(x - 0, z - 45) < 42) return true; // Qinghe Town center
-    if (Math.hypot(x + 220, z + 225) < 44) return true; // Temple courtyard
-    if (Math.hypot(x - 245, z + 205) < 48) return true; // Fortress courtyard
-    if (Math.hypot(x + 245, z - 255) < 20) return true; // Bamboo shrine
+    if (Math.hypot(x - 0, z - 45) < 42) return true;
+    if (Math.hypot(x + 220, z + 225) < 48) return true;
+    if (Math.hypot(x - 245, z + 205) < 52) return true;
+    if (Math.hypot(x + 245, z - 255) < 22) return true;
     return false;
   }
 
-  // ===== 1. Gnarled Mountain Pines (Instanced trunks + 3 tiered needle crowns) =====
-  const pineCount = 460;
-  const trunkGeo = new THREE.CylinderGeometry(0.22, 0.48, 6.4, 7);
-  trunkGeo.translate(0, 3.2, 0);
+  // ===== 1. Huangshan-Style Gnarled Mountain Pines (Layered Alpha-Tested Pine Bough Cards!) =====
+  const pineCount = 480;
+  const trunkGeo = new THREE.CylinderGeometry(0.18, 0.44, 7.6, 7);
+  trunkGeo.translate(0, 3.8, 0);
   const trunkMat = new THREE.MeshStandardMaterial({
     map: tex.darkWood.map,
     normalMap: tex.darkWood.normalMap,
-    roughness: 0.9,
-    color: 0x5c4a3c,
+    roughness: 0.92,
+    color: 0x544234,
   });
 
-  const crown1Geo = new THREE.ConeGeometry(3.2, 3.8, 7);
-  crown1Geo.translate(0, 5.4, 0);
-  const crown2Geo = new THREE.ConeGeometry(2.5, 3.2, 7);
-  crown2Geo.translate(0.2, 7.6, -0.15);
-  const crown3Geo = new THREE.ConeGeometry(1.7, 2.5, 7);
-  crown3Geo.translate(-0.15, 9.4, 0.15);
+  // Build organic layered horizontal + tilted pine bough canopy out of 7 crossed foliage cards
+  const boughPlanes: THREE.BufferGeometry[] = [];
+  const tierConfigs = [
+    { y: 4.5, s: 5.6, rx: -0.25, ry: 0.0 },
+    { y: 5.3, s: 5.2, rx: 0.2, ry: Math.PI * 0.38 },
+    { y: 6.2, s: 4.6, rx: -0.18, ry: Math.PI * 0.72 },
+    { y: 7.1, s: 4.0, rx: 0.15, ry: Math.PI * 1.15 },
+    { y: 8.1, s: 3.3, rx: -0.15, ry: Math.PI * 1.6 },
+    // Crossed vertical silhouette cards so trees look full from ground level too
+    { y: 6.2, s: 4.8, rx: 0, ry: 0.25, vertical: true },
+    { y: 6.2, s: 4.8, rx: 0, ry: 1.82, vertical: true },
+  ];
+  for (const tc of tierConfigs) {
+    const p = new THREE.PlaneGeometry(tc.s, tc.s);
+    if (!tc.vertical) {
+      p.rotateX(-Math.PI / 2 + tc.rx);
+    }
+    p.rotateY(tc.ry);
+    p.translate(0, tc.y, 0);
+    boughPlanes.push(p);
+  }
+  const pineCanopyGeo = mergeCardGeometries(boughPlanes);
 
-  const pineNeedleMat = new THREE.MeshStandardMaterial({
-    color: 0x263f2a,
-    roughness: 0.88,
+  const pineCanopyMat = new THREE.MeshStandardMaterial({
+    map: tex.pineBough,
+    alphaTest: 0.36,
+    side: THREE.DoubleSide,
+    roughness: 0.86,
     metalness: 0.02,
   });
 
   const pineTrunks = new THREE.InstancedMesh(trunkGeo, trunkMat, pineCount);
-  const pineCrown1 = new THREE.InstancedMesh(crown1Geo, pineNeedleMat, pineCount);
-  const pineCrown2 = new THREE.InstancedMesh(crown2Geo, pineNeedleMat, pineCount);
-  const pineCrown3 = new THREE.InstancedMesh(crown3Geo, pineNeedleMat, pineCount);
-  pineTrunks.castShadow = pineCrown1.castShadow = pineCrown2.castShadow = true;
-  pineTrunks.receiveShadow = pineCrown1.receiveShadow = true;
+  const pineCanopies = new THREE.InstancedMesh(pineCanopyGeo, pineCanopyMat, pineCount);
+  pineTrunks.castShadow = true;
+  pineCanopies.castShadow = true;
+  pineTrunks.receiveShadow = true;
+  pineCanopies.receiveShadow = true;
 
   let pIdx = 0;
-  const colorVar = new THREE.Color();
-  for (let attempts = 0; attempts < 5000 && pIdx < pineCount; attempts++) {
+  for (let attempts = 0; attempts < 5500 && pIdx < pineCount; attempts++) {
     const x = (rand() * 2 - 1) * (WORLD_HALF - 70);
     const z = (rand() * 2 - 1) * (WORLD_HALF - 70);
     if (isInsidePlaza(x, z)) continue;
     if (getRoadFactor(x, z) > 0.25) continue;
-    // Leave bamboo sea primarily for bamboo
     if (Math.hypot(x + 215, z - 215) < 125) continue;
 
     const y = getTerrainHeight(x, z);
     if (y < 4.0 || y > 118) continue;
     const n = getTerrainNormal(x, z);
-    if (n.ny < 0.72) continue;
+    if (n.ny < 0.7) continue;
 
-    const s = 0.75 + rand() * 0.95;
+    const s = 0.8 + rand() * 0.95;
     dummy.position.set(x, y - 0.35, z);
     dummy.rotation.set((rand() - 0.5) * 0.14, rand() * Math.PI * 2, (rand() - 0.5) * 0.14);
     dummy.scale.set(s, s * (0.9 + rand() * 0.35), s);
     dummy.updateMatrix();
 
     pineTrunks.setMatrixAt(pIdx, dummy.matrix);
-    pineCrown1.setMatrixAt(pIdx, dummy.matrix);
-    pineCrown2.setMatrixAt(pIdx, dummy.matrix);
-    pineCrown3.setMatrixAt(pIdx, dummy.matrix);
+    pineCanopies.setMatrixAt(pIdx, dummy.matrix);
 
-    // Subtle color tint — darker/autumn near Crimson Fortress
     const dFort = Math.hypot(x - 245, z + 205);
     if (dFort < 185 && rand() < 0.65) {
-      colorVar.setHex(0x6b3a24).offsetHSL((rand() - 0.5) * 0.04, 0, (rand() - 0.5) * 0.08);
+      // Autumn/scorched bronze-crimson mountain cypresses near Iron-Blood Fortress
+      colorVar.setHex(0xb8764a).offsetHSL((rand() - 0.5) * 0.04, 0, (rand() - 0.5) * 0.08);
     } else {
-      colorVar.setHex(0x28432b).offsetHSL((rand() - 0.5) * 0.04, (rand() - 0.5) * 0.08, (rand() - 0.5) * 0.08);
+      colorVar.setHex(0xa8c29e).offsetHSL((rand() - 0.5) * 0.03, 0, (rand() - 0.5) * 0.1);
     }
-    pineCrown1.setColorAt(pIdx, colorVar);
-    pineCrown2.setColorAt(pIdx, colorVar);
-    pineCrown3.setColorAt(pIdx, colorVar);
+    pineCanopies.setColorAt(pIdx, colorVar);
     pIdx++;
   }
-  pineTrunks.count = pineCrown1.count = pineCrown2.count = pineCrown3.count = pIdx;
-  scene.add(pineTrunks, pineCrown1, pineCrown2, pineCrown3);
+  pineTrunks.count = pineCanopies.count = pIdx;
+  scene.add(pineTrunks, pineCanopies);
 
-  // ===== 2. Whispering Bamboo Sea (1400 tall swaying emerald stalks) =====
-  const bambooCount = 1400;
-  const bambooGeo = new THREE.CylinderGeometry(0.08, 0.13, 13.5, 6);
-  bambooGeo.translate(0, 6.75, 0);
+  // ===== 2. Whispering Bamboo Sea (1500 Tall Culms + Layered Painted Bamboo Leaf Fronds!) =====
+  const bambooCount = 1500;
+  const bambooGeo = new THREE.CylinderGeometry(0.075, 0.125, 14.2, 6);
+  bambooGeo.translate(0, 7.1, 0);
   const bambooMat = new THREE.MeshStandardMaterial({
-    color: 0x4d7a3c,
-    roughness: 0.42,
+    color: 0x456f34,
+    roughness: 0.38,
     metalness: 0.06,
   });
-  const bambooLeafGeo = new THREE.ConeGeometry(1.5, 4.4, 5);
-  bambooLeafGeo.translate(0, 12.2, 0);
+
+  // Crossed delicate bamboo frond planes at top 40% of stalk
+  const bf1 = new THREE.PlaneGeometry(4.4, 5.2);
+  bf1.translate(0, 11.4, 0);
+  const bf2 = new THREE.PlaneGeometry(4.4, 5.2);
+  bf2.rotateY(Math.PI * 0.5);
+  bf2.translate(0, 11.8, 0);
+  const bf3 = new THREE.PlaneGeometry(3.8, 4.2);
+  bf3.rotateY(Math.PI * 0.25);
+  bf3.translate(0, 8.6, 0);
+  const bambooLeafGeo = mergeCardGeometries([bf1, bf2, bf3]);
+
   const bambooLeafMat = new THREE.MeshStandardMaterial({
-    color: 0x3b6930,
-    roughness: 0.78,
+    map: tex.bambooLeaf,
+    alphaTest: 0.32,
+    side: THREE.DoubleSide,
+    roughness: 0.72,
   });
 
   const bambooStalks = new THREE.InstancedMesh(bambooGeo, bambooMat, bambooCount);
   const bambooLeaves = new THREE.InstancedMesh(bambooLeafGeo, bambooLeafMat, bambooCount);
   bambooStalks.castShadow = true;
-  bambooStalks.receiveShadow = true;
+  bambooLeaves.castShadow = true;
 
   let bIdx = 0;
-  for (let attempts = 0; attempts < 6000 && bIdx < bambooCount; attempts++) {
-    // 80% concentrated in SW Bamboo Sea, 20% in scenic groves near Qinghe Town & Temple foothills
+  for (let attempts = 0; attempts < 6500 && bIdx < bambooCount; attempts++) {
     let x: number;
     let z: number;
-    if (rand() < 0.8) {
+    if (rand() < 0.82) {
       const ang = rand() * Math.PI * 2;
       const rad = 22 + Math.sqrt(rand()) * 165;
       x = -215 + Math.cos(ang) * rad;
       z = 215 + Math.sin(ang) * rad;
     } else {
-      x = -95 + (rand() - 0.5) * 140;
+      x = -85 + (rand() - 0.5) * 140;
       z = 85 + (rand() - 0.5) * 130;
     }
     if (isInsidePlaza(x, z)) continue;
-    if (getRoadFactor(x, z) > 0.2) continue;
+    if (getRoadFactor(x, z) > 0.22) continue;
     const y = getTerrainHeight(x, z);
     if (y < 2.2 || y > 48) continue;
     const n = getTerrainNormal(x, z);
     if (n.ny < 0.78) continue;
 
-    const s = 0.7 + rand() * 0.75;
+    const s = 0.72 + rand() * 0.7;
     dummy.position.set(x, y - 0.3, z);
-    dummy.rotation.set((rand() - 0.5) * 0.12, rand() * Math.PI * 2, (rand() - 0.5) * 0.12);
+    dummy.rotation.set((rand() - 0.5) * 0.14, rand() * Math.PI * 2, (rand() - 0.5) * 0.14);
     dummy.scale.set(s, s * (0.85 + rand() * 0.45), s);
     dummy.updateMatrix();
     bambooStalks.setMatrixAt(bIdx, dummy.matrix);
     bambooLeaves.setMatrixAt(bIdx, dummy.matrix);
 
-    colorVar.setHex(0x4a7838).offsetHSL((rand() - 0.5) * 0.03, 0, (rand() - 0.5) * 0.09);
+    colorVar.setHex(0x88b872).offsetHSL((rand() - 0.5) * 0.03, 0, (rand() - 0.5) * 0.1);
     bambooStalks.setColorAt(bIdx, colorVar);
     bambooLeaves.setColorAt(bIdx, colorVar);
     bIdx++;
@@ -170,16 +239,24 @@ export function createWorldFoliage(scene: THREE.Scene): WorldFoliageHandle {
   bambooStalks.count = bambooLeaves.count = bIdx;
   scene.add(bambooStalks, bambooLeaves);
 
-  // ===== 3. Riverbank Weeping Willows & Peach Blossom Trees near Qinghe Town =====
-  const willowCount = 72;
-  const wTrunkGeo = new THREE.CylinderGeometry(0.24, 0.45, 4.6, 7);
-  wTrunkGeo.translate(0, 2.3, 0);
-  const wCanopyGeo = new THREE.DodecahedronGeometry(3.3, 1);
-  wCanopyGeo.scale(1.25, 0.85, 1.25);
-  wCanopyGeo.translate(0, 5.2, 0);
+  // ===== 3. Weeping River Willows & Peach Blossoms (Alpha-Tested Cascading Fronds!) =====
+  const willowCount = 76;
+  const wTrunkGeo = new THREE.CylinderGeometry(0.22, 0.44, 4.8, 7);
+  wTrunkGeo.translate(0, 2.4, 0);
+
+  const wfCards: THREE.BufferGeometry[] = [];
+  for (let k = 0; k < 4; k++) {
+    const p = new THREE.PlaneGeometry(6.4, 5.8);
+    p.rotateY((k / 4) * Math.PI);
+    p.translate(0, 5.0, 0);
+    wfCards.push(p);
+  }
+  const wCanopyGeo = mergeCardGeometries(wfCards);
   const wCanopyMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.84,
+    map: tex.willowFrond,
+    alphaTest: 0.32,
+    side: THREE.DoubleSide,
+    roughness: 0.8,
   });
 
   const willowTrunks = new THREE.InstancedMesh(wTrunkGeo, trunkMat, willowCount);
@@ -187,29 +264,28 @@ export function createWorldFoliage(scene: THREE.Scene): WorldFoliageHandle {
   willowTrunks.castShadow = willowCanopies.castShadow = true;
 
   let wIdx = 0;
-  for (let i = 0; i < 400 && wIdx < willowCount; i++) {
+  for (let i = 0; i < 450 && wIdx < willowCount; i++) {
     const z = -90 + rand() * 310;
     const rc = getRiverCenterX(z);
     const rw = getRiverWidth(z);
     const side = rand() < 0.5 ? -1 : 1;
-    const x = rc + side * (rw * 0.92 + 3 + rand() * 16);
+    const x = rc + side * (rw * 0.92 + 3 + rand() * 15);
     if (getRoadFactor(x, z) > 0.35) continue;
     const y = getTerrainHeight(x, z);
     if (y < 1.2 || y > 12) continue;
 
-    const s = 0.8 + rand() * 0.55;
+    const s = 0.85 + rand() * 0.5;
     dummy.position.set(x, y - 0.3, z);
-    dummy.rotation.set(0, rand() * Math.PI * 2, side * -0.1);
+    dummy.rotation.set(0, rand() * Math.PI * 2, side * -0.09);
     dummy.scale.set(s, s, s);
     dummy.updateMatrix();
     willowTrunks.setMatrixAt(wIdx, dummy.matrix);
     willowCanopies.setMatrixAt(wIdx, dummy.matrix);
 
-    // Mix weeping green willows with occasional Murim peach-blossom trees
-    if (rand() < 0.24) {
-      colorVar.setHex(0xd48b99).offsetHSL(0, 0, (rand() - 0.5) * 0.08);
+    if (rand() < 0.25) {
+      colorVar.setHex(0xeba8b4); // Subtle peach blossom tint
     } else {
-      colorVar.setHex(0x4b6e3c).offsetHSL((rand() - 0.5) * 0.04, 0, (rand() - 0.5) * 0.08);
+      colorVar.setHex(0x9fc288).offsetHSL((rand() - 0.5) * 0.04, 0, (rand() - 0.5) * 0.08);
     }
     willowCanopies.setColorAt(wIdx, colorVar);
     wIdx++;
@@ -218,7 +294,7 @@ export function createWorldFoliage(scene: THREE.Scene): WorldFoliageHandle {
   scene.add(willowTrunks, willowCanopies);
 
   // ===== 4. Mossy Cliff & River Boulders (Instanced) =====
-  const rockCount = 340;
+  const rockCount = 380;
   const rockGeo = new THREE.DodecahedronGeometry(1.6, 1);
   const rockMat = new THREE.MeshStandardMaterial({
     map: tex.cliffRock.map,
@@ -232,7 +308,7 @@ export function createWorldFoliage(scene: THREE.Scene): WorldFoliageHandle {
   rocks.receiveShadow = true;
 
   let rIdx = 0;
-  for (let attempts = 0; attempts < 2200 && rIdx < rockCount; attempts++) {
+  for (let attempts = 0; attempts < 2400 && rIdx < rockCount; attempts++) {
     const x = (rand() * 2 - 1) * (WORLD_HALF - 90);
     const z = (rand() * 2 - 1) * (WORLD_HALF - 90);
     if (isInsidePlaza(x, z)) continue;
@@ -253,37 +329,50 @@ export function createWorldFoliage(scene: THREE.Scene): WorldFoliageHandle {
   rocks.count = rIdx;
   scene.add(rocks);
 
-  // ===== 5. Dense Instanced Grass & Fern Tufts across valleys =====
-  const grassCount = 3200;
-  const grassGeo = new THREE.ConeGeometry(0.32, 0.95, 4);
-  grassGeo.translate(0, 0.45, 0);
+  // ===== 5. Dense Instanced Crossed Grass & Fern Tufts (8,500 alpha-tested clumps!) =====
+  const grassCount = 8500;
+  const gp1 = new THREE.PlaneGeometry(1.25, 0.95);
+  gp1.translate(0, 0.45, 0);
+  const gp2 = new THREE.PlaneGeometry(1.25, 0.95);
+  gp2.rotateY(Math.PI * 0.5);
+  gp2.translate(0, 0.45, 0);
+  const grassGeo = mergeCardGeometries([gp1, gp2]);
+
   const grassMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.92,
+    map: tex.grassBlade,
+    alphaTest: 0.35,
+    side: THREE.DoubleSide,
+    roughness: 0.9,
     metalness: 0.0,
   });
+
   const grassMesh = new THREE.InstancedMesh(grassGeo, grassMat, grassCount);
   grassMesh.receiveShadow = true;
 
   let gIdx = 0;
-  for (let attempts = 0; attempts < 9000 && gIdx < grassCount; attempts++) {
-    const x = (rand() * 2 - 1) * 340;
-    const z = (rand() * 2 - 1) * 340;
+  for (let attempts = 0; attempts < 20000 && gIdx < grassCount; attempts++) {
+    const x = (rand() * 2 - 1) * 350;
+    const z = (rand() * 2 - 1) * 350;
     if (isInsidePlaza(x, z)) continue;
     if (getRoadFactor(x, z) > 0.2) continue;
     const y = getTerrainHeight(x, z);
-    if (y < 2.2 || y > 62) continue;
+    if (y < 2.0 || y > 62) continue;
     const n = getTerrainNormal(x, z);
-    if (n.ny < 0.85) continue;
+    if (n.ny < 0.84) continue;
 
-    const s = 0.65 + rand() * 1.15;
-    dummy.position.set(x, y - 0.08, z);
-    dummy.rotation.set((rand() - 0.5) * 0.2, rand() * Math.PI * 2, (rand() - 0.5) * 0.2);
-    dummy.scale.set(s, s * (0.7 + rand() * 0.7), s);
+    const s = 0.7 + rand() * 1.1;
+    dummy.position.set(x, y - 0.05, z);
+    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+    dummy.scale.set(s, s * (0.75 + rand() * 0.65), s);
     dummy.updateMatrix();
     grassMesh.setMatrixAt(gIdx, dummy.matrix);
 
-    colorVar.setHex(0x466335).offsetHSL((rand() - 0.5) * 0.05, 0, (rand() - 0.5) * 0.1);
+    const dFort = Math.hypot(x - 245, z + 205);
+    if (dFort < 140) {
+      colorVar.setHex(0x8e7248).offsetHSL(0, 0, (rand() - 0.5) * 0.1);
+    } else {
+      colorVar.setHex(0x9cb87c).offsetHSL((rand() - 0.5) * 0.04, 0, (rand() - 0.5) * 0.12);
+    }
     grassMesh.setColorAt(gIdx, colorVar);
     gIdx++;
   }
@@ -291,7 +380,7 @@ export function createWorldFoliage(scene: THREE.Scene): WorldFoliageHandle {
   scene.add(grassMesh);
 
   // ===== 6. Floating Atmospheric Motes / Petals / Embers following Player =====
-  const moteCount = 320;
+  const moteCount = 340;
   const motePos = new Float32Array(moteCount * 3);
   const moteOffsets = new Float32Array(moteCount * 3);
   for (let i = 0; i < moteCount; i++) {
@@ -303,7 +392,7 @@ export function createWorldFoliage(scene: THREE.Scene): WorldFoliageHandle {
   moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
   const moteMat = new THREE.PointsMaterial({
     color: 0xf7e3b2,
-    size: 0.24,
+    size: 0.22,
     transparent: true,
     opacity: 0.72,
     depthWrite: false,
@@ -315,7 +404,6 @@ export function createWorldFoliage(scene: THREE.Scene): WorldFoliageHandle {
 
   function update(elapsed: number, playerPos: THREE.Vector3): void {
     const pos = moteGeo.attributes.position as THREE.BufferAttribute;
-    // Shift mote color toward glowing embers when near Iron-Blood Fortress
     const dFort = Math.hypot(playerPos.x - 245, playerPos.z + 205);
     if (dFort < 140) {
       moteMat.color.setHex(0xff783b);
@@ -328,7 +416,7 @@ export function createWorldFoliage(scene: THREE.Scene): WorldFoliageHandle {
       const oy = moteOffsets[i * 3 + 1];
       const oz = moteOffsets[i * 3 + 2];
       const px = playerPos.x + ox + Math.sin(elapsed * 0.45 + i) * 3.5;
-      const py = playerPos.y + ((oy + elapsed * (dFort < 140 ? 1.8 : -0.45)) % 24 + 24) % 24 - 2;
+      const py = playerPos.y + (((oy + elapsed * (dFort < 140 ? 1.8 : -0.45)) % 24) + 24) % 24 - 2;
       const pz = playerPos.z + oz + Math.cos(elapsed * 0.38 + i * 1.3) * 3.5;
       pos.setXYZ(i, px, py, pz);
     }
