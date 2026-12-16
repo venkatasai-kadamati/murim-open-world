@@ -52,8 +52,8 @@ export function createWorldEnvironment(
   sunLight.shadow.camera.right = shadowHalf;
   sunLight.shadow.camera.top = shadowHalf;
   sunLight.shadow.camera.bottom = -shadowHalf;
-  sunLight.shadow.bias = -0.00035;
-  sunLight.shadow.normalBias = 0.035;
+  sunLight.shadow.bias = -0.00065;
+  sunLight.shadow.normalBias = 0.22;
   scene.add(sunLight);
   scene.add(sunLight.target);
 

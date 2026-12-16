@@ -390,9 +390,22 @@ export function createWorldFoliage(scene: THREE.Scene): WorldFoliageHandle {
   }
   const moteGeo = new THREE.BufferGeometry();
   moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+  // Soft circular bokeh sprite texture so motes never appear as harsh squares
+  const mc = document.createElement('canvas');
+  mc.width = mc.height = 64;
+  const mctx = mc.getContext('2d')!;
+  const mgrad = mctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  mgrad.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+  mgrad.addColorStop(0.45, 'rgba(255,244,210,0.65)');
+  mgrad.addColorStop(1.0, 'rgba(255,230,180,0.0)');
+  mctx.fillStyle = mgrad;
+  mctx.fillRect(0, 0, 64, 64);
+  const moteTex = new THREE.CanvasTexture(mc);
+
   const moteMat = new THREE.PointsMaterial({
+    map: moteTex,
     color: 0xf7e3b2,
-    size: 0.22,
+    size: 0.28,
     transparent: true,
     opacity: 0.72,
     depthWrite: false,
