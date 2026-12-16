@@ -249,10 +249,26 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
           const hBar = new THREE.Mesh(new THREE.BoxGeometry(w * 0.64, 0.08, 0.18), woodMat);
           hBar.position.set(0, baseY + 2.4, d * 0.5 - 0.18);
           g.add(hBar);
+
+          // Side-wall carved latticework windows (gezi) + vertical dark-timber studs so side elevations never look bare
+          for (const side of [-1, 1]) {
+            const swin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, d * 0.44), lanternMat);
+            swin.position.set(side * (w * 0.5 - 0.2), baseY + 2.4, 0);
+            g.add(swin);
+            const shBar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, d * 0.46), woodMat);
+            shBar.position.set(side * (w * 0.5 - 0.18), baseY + 2.4, 0);
+            g.add(shBar);
+            for (let sm = 0; sm <= 4; sm++) {
+              const sz = -d * 0.22 + (sm / 4) * (d * 0.44);
+              const sbar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.06, 0.08), woodMat);
+              sbar.position.set(side * (w * 0.5 - 0.18), baseY + 2.4, sz);
+              g.add(sbar);
+            }
+          }
         }
       }
 
-      // Perimeter pillars
+      // Perimeter pillars + carved dark-timber dougong eave brackets
       const pxCount = Math.max(2, Math.round(w / 4));
       for (let ix = 0; ix < pxCount; ix++) {
         const px = -w * 0.5 + (ix / (pxCount - 1)) * w;
@@ -261,6 +277,11 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
           pillar.position.set(px, baseY + floorH * 0.5, pz);
           pillar.castShadow = true;
           g.add(pillar);
+
+          // Dougong bracket corbel under eave
+          const dougong = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.26, 0.62), woodMat);
+          dougong.position.set(px, baseY + floorH - 0.16, pz);
+          g.add(dougong);
         }
       }
 
