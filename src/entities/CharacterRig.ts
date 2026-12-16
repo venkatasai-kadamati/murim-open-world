@@ -92,11 +92,17 @@ export class CharacterRig {
       roughness: 0.34,
       metalness: 0.84,
     });
+    const faceMap =
+      p.id === 'lin_xuan'
+        ? assets?.pbr.warriorFaceLinxuan
+        : p.id === 'su_ling'
+          ? assets?.pbr.warriorFaceSuling
+          : assets?.pbr.warriorFace;
     const faceMat = new THREE.MeshStandardMaterial({
-      map: assets?.pbr.warriorFace ?? null,
+      map: faceMap ?? null,
       normalMap: assets?.pbr.warriorFaceNor ?? null,
       normalScale: new THREE.Vector2(0.75, 0.75),
-      color: assets?.pbr.warriorFace ? 0xffffff : p.skinColor,
+      color: faceMap ? 0xffffff : p.skinColor,
       roughness: 0.56,
       metalness: 0.03,
     });

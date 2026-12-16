@@ -304,11 +304,53 @@ export function createWorldWildlife(scene: THREE.Scene): WorldWildlifeHandle {
     riverLanterns.push({ group: g, baseX: lx, baseZ: lz, phase: i * 0.9 });
   }
 
+  // ===== 6. Drifting Mountain Cloud Sea (Yunhai) billowing through distant karst valleys =====
+  const cloudBanks: { mesh: THREE.Mesh; baseX: number; baseZ: number; speed: number; phase: number }[] = [];
+  const cloudMat = new THREE.MeshBasicMaterial({
+    map: mistTex,
+    color: 0xeae4da,
+    transparent: true,
+    opacity: 0.24,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const cloudGeo = new THREE.PlaneGeometry(110, 48);
+  cloudGeo.rotateX(-Math.PI / 2);
+  const cloudSpots: [number, number, number][] = [
+    [-210, 38, -285],
+    [-270, 42, -250],
+    [-145, 34, -270],
+    [-240, 32, -160],
+    [220, 28, -275],
+    [290, 32, -230],
+    [160, 24, -220],
+    [-60, 22, -180],
+    [60, 20, -160],
+    [-220, 22, 160],
+    [-120, 18, 260],
+    [140, 20, 180],
+  ];
+  for (let i = 0; i < cloudSpots.length; i++) {
+    const [cx, cy, cz] = cloudSpots[i];
+    const m = new THREE.Mesh(cloudGeo, cloudMat);
+    m.position.set(cx, cy, cz);
+    m.rotation.y = (i * 0.65) % (Math.PI * 2);
+    m.scale.set(0.9 + (i % 3) * 0.28, 1, 0.9 + ((i + 1) % 3) * 0.25);
+    scene.add(m);
+    cloudBanks.push({ mesh: m, baseX: cx, baseZ: cz, speed: 0.14 + (i % 4) * 0.04, phase: i * 1.1 });
+  }
+
   const dummy = new THREE.Object3D();
 
   return {
     update(time: number, dt: number) {
       waterfallUniforms.uTime.value = time;
+
+      // Lazily drift mountain cloud sea (Yunhai)
+      for (const cb of cloudBanks) {
+        cb.mesh.position.x = cb.baseX + Math.sin(time * cb.speed * 0.2 + cb.phase) * 18.0;
+        cb.mesh.position.z = cb.baseZ + Math.cos(time * cb.speed * 0.15 + cb.phase) * 12.0;
+      }
 
       // Gently bob & drift Qinghe River lotus lanterns
       for (const rl of riverLanterns) {

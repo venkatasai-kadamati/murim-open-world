@@ -24,6 +24,8 @@ export interface GameAssetLibrary {
     brocadeDiff: THREE.Texture;
     brocadeNor: THREE.Texture;
     warriorFace: THREE.Texture;
+    warriorFaceLinxuan: THREE.Texture;
+    warriorFaceSuling: THREE.Texture;
     warriorFaceNor: THREE.Texture;
     bannerAzure: THREE.Texture;
     bannerCrimson: THREE.Texture;
@@ -193,6 +195,8 @@ export async function preloadGameAssets(renderer: THREE.WebGLRenderer): Promise<
     brocadeDiff,
     brocadeNor,
     warriorFace,
+    warriorFaceLinxuan,
+    warriorFaceSuling,
     warriorFaceNor,
     bannerAzure,
     bannerCrimson,
@@ -230,6 +234,8 @@ export async function preloadGameAssets(renderer: THREE.WebGLRenderer): Promise<
     loadTex(texLoader, '/assets/textures/brocade_diff.jpg', true, aniso, 2),
     loadTex(texLoader, '/assets/textures/brocade_nor_gl.jpg', false, aniso, 2),
     loadTex(texLoader, '/assets/textures/warrior_face_diff.jpg', true, aniso, 1),
+    loadTex(texLoader, '/assets/textures/warrior_face_linxuan_diff.jpg', true, aniso, 1),
+    loadTex(texLoader, '/assets/textures/warrior_face_suling_diff.jpg', true, aniso, 1),
     loadTex(texLoader, '/assets/textures/warrior_face_nor_gl.jpg', false, aniso, 1),
     loadTex(texLoader, '/assets/textures/banner_azure.jpg', true, aniso, 1),
     loadTex(texLoader, '/assets/textures/banner_crimson.jpg', true, aniso, 1),
@@ -271,6 +277,8 @@ export async function preloadGameAssets(renderer: THREE.WebGLRenderer): Promise<
       brocadeDiff,
       brocadeNor,
       warriorFace,
+      warriorFaceLinxuan,
+      warriorFaceSuling,
       warriorFaceNor,
       bannerAzure,
       bannerCrimson,
