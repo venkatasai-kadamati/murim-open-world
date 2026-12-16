@@ -250,11 +250,14 @@ export class HudController {
       return a;
     };
 
+    const placedCardinals: number[] = [];
     for (const [label, angle] of cardinals) {
       const diff = wrapAngle(angle - cameraYaw);
-      if (Math.abs(diff) < fovRad * 0.65) {
+      if (Math.abs(diff) < fovRad * 0.6) {
         const px = width * 0.5 - (diff / fovRad) * width;
-        html += `<span class="compass-mark" style="left:${px.toFixed(1)}px">${label}</span>`;
+        if (placedCardinals.some((ox) => Math.abs(ox - px) < 34)) continue;
+        placedCardinals.push(px);
+        html += `<span class="compass-mark cardinal" style="left:${px.toFixed(1)}px">${label}</span>`;
       }
     }
 
@@ -262,9 +265,10 @@ export class HudController {
     for (const poi of POINTS_OF_INTEREST) {
       const ang = Math.atan2(poi.x - playerX, poi.z - playerZ);
       const diff = wrapAngle(ang - cameraYaw);
-      if (Math.abs(diff) < fovRad * 0.56) {
+      if (Math.abs(diff) < fovRad * 0.5) {
         const px = width * 0.5 - (diff / fovRad) * width;
-        if (placedX.some((ox) => Math.abs(ox - px) < 58)) continue;
+        if (px < 46 || px > width - 46) continue;
+        if (placedX.some((ox) => Math.abs(ox - px) < 76)) continue;
         placedX.push(px);
         html += `<span class="compass-mark poi" style="left:${px.toFixed(1)}px">◆ ${poi.shortLabel}</span>`;
       }

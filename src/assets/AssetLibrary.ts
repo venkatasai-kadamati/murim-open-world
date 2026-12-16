@@ -30,6 +30,8 @@ export interface GameAssetLibrary {
     bannerAzure: THREE.Texture;
     bannerCrimson: THREE.Texture;
     bannerGold: THREE.Texture;
+    windowLattice: THREE.Texture;
+    plaqueCalligraphy: THREE.Texture;
   };
   models: {
     heroHead: THREE.BufferGeometry | null;
@@ -42,6 +44,8 @@ export interface GameAssetLibrary {
     heroBeltBuckle: THREE.BufferGeometry | null;
     heroMantleFur: THREE.BufferGeometry | null;
     heroHair: THREE.BufferGeometry | null;
+    heroSleeveUpper: THREE.BufferGeometry | null;
+    heroHand: THREE.BufferGeometry | null;
     douliWoven: THREE.BufferGeometry | null;
     pagodaRoofOrnate: THREE.BufferGeometry | null;
     xiangluCenser: THREE.BufferGeometry | null;
@@ -203,6 +207,8 @@ export async function preloadGameAssets(renderer: THREE.WebGLRenderer): Promise<
     bannerAzure,
     bannerCrimson,
     bannerGold,
+    windowLattice,
+    plaqueCalligraphy,
     heroHead,
     heroTorso,
     heroSkirt,
@@ -213,6 +219,8 @@ export async function preloadGameAssets(renderer: THREE.WebGLRenderer): Promise<
     heroBeltBuckle,
     heroMantleFur,
     heroHair,
+    heroSleeveUpper,
+    heroHand,
     douliWoven,
     pagodaRoofOrnate,
     xiangluCenser,
@@ -244,6 +252,8 @@ export async function preloadGameAssets(renderer: THREE.WebGLRenderer): Promise<
     loadTex(texLoader, '/assets/textures/banner_azure.jpg', true, aniso, 1),
     loadTex(texLoader, '/assets/textures/banner_crimson.jpg', true, aniso, 1),
     loadTex(texLoader, '/assets/textures/banner_gold.jpg', true, aniso, 1),
+    loadTex(texLoader, '/assets/textures/window_lattice_diff.jpg', true, aniso, 1),
+    loadTex(texLoader, '/assets/textures/plaque_calligraphy_diff.jpg', true, aniso, 1),
     loadFirstGeo(gltfLoader, '/assets/models/hero_head_sculpt.glb'),
     loadFirstGeo(gltfLoader, '/assets/models/hero_torso_cuirass.glb'),
     loadFirstGeo(gltfLoader, '/assets/models/hero_skirt_pleated.glb'),
@@ -254,6 +264,8 @@ export async function preloadGameAssets(renderer: THREE.WebGLRenderer): Promise<
     loadFirstGeo(gltfLoader, '/assets/models/hero_belt_buckle.glb'),
     loadFirstGeo(gltfLoader, '/assets/models/hero_mantle_fur.glb'),
     loadFirstGeo(gltfLoader, '/assets/models/hero_hair_sculpt.glb'),
+    loadFirstGeo(gltfLoader, '/assets/models/hero_sleeve_upper.glb'),
+    loadFirstGeo(gltfLoader, '/assets/models/hero_hand_sculpt.glb'),
     loadFirstGeo(gltfLoader, '/assets/models/douli_woven_sculpt.glb'),
     loadFirstGeo(gltfLoader, '/assets/models/pagoda_roof_ornate.glb'),
     loadFirstGeo(gltfLoader, '/assets/models/xianglu_censer.glb'),
@@ -289,6 +301,8 @@ export async function preloadGameAssets(renderer: THREE.WebGLRenderer): Promise<
       bannerAzure,
       bannerCrimson,
       bannerGold,
+      windowLattice,
+      plaqueCalligraphy,
     },
     models: {
       heroHead,
@@ -301,6 +315,8 @@ export async function preloadGameAssets(renderer: THREE.WebGLRenderer): Promise<
       heroBeltBuckle,
       heroMantleFur,
       heroHair,
+      heroSleeveUpper,
+      heroHand,
       douliWoven,
       pagodaRoofOrnate,
       xiangluCenser,

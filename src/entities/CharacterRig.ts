@@ -121,13 +121,22 @@ export class CharacterRig {
       roughness: 0.78,
     });
 
-    // Grounded contact shadow disc so characters never look floaty
-    const shadowGeo = new THREE.CircleGeometry(0.55, 16);
+    // Soft radial feathered contact AO shadow under feet (no hard circular edge)
+    const aoCanvas = document.createElement('canvas');
+    aoCanvas.width = aoCanvas.height = 64;
+    const aoCtx = aoCanvas.getContext('2d')!;
+    const grad = aoCtx.createRadialGradient(32, 32, 4, 32, 32, 30);
+    grad.addColorStop(0, 'rgba(6, 7, 10, 0.46)');
+    grad.addColorStop(0.55, 'rgba(6, 7, 10, 0.22)');
+    grad.addColorStop(1, 'rgba(6, 7, 10, 0.0)');
+    aoCtx.fillStyle = grad;
+    aoCtx.fillRect(0, 0, 64, 64);
+    const aoTex = new THREE.CanvasTexture(aoCanvas);
+    const shadowGeo = new THREE.PlaneGeometry(1.3, 1.3);
     shadowGeo.rotateX(-Math.PI / 2);
     const shadowMat = new THREE.MeshBasicMaterial({
-      color: 0x050608,
+      map: aoTex,
       transparent: true,
-      opacity: 0.42,
       depthWrite: false,
     });
     const contactShadow = new THREE.Mesh(shadowGeo, shadowMat);
@@ -420,10 +429,18 @@ export class CharacterRig {
       shoulder.position.set(side * 0.3 * p.shoulderScale, 0.48, 0);
       this.torso.add(shoulder);
 
-      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.088, 0.32, 10), primaryMat);
-      upper.position.y = -0.16;
-      upper.castShadow = true;
-      shoulder.add(upper);
+      // Milestone 10: Sculpted draped hanfu upper-arm sleeve (1,064-tri GLB) replacing stiff cylinder
+      if (assets?.models.heroSleeveUpper) {
+        const upper = new THREE.Mesh(assets.models.heroSleeveUpper, primaryMat);
+        upper.castShadow = true;
+        upper.receiveShadow = true;
+        shoulder.add(upper);
+      } else {
+        const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.088, 0.32, 10), primaryMat);
+        upper.position.y = -0.16;
+        upper.castShadow = true;
+        shoulder.add(upper);
+      }
 
       elbow.position.y = -0.32;
       shoulder.add(elbow);
@@ -439,11 +456,20 @@ export class CharacterRig {
         elbow.add(bracer);
       }
 
-      const fist = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), skinMat);
-      fist.position.y = -0.31;
-      elbow.add(fist);
+      // Milestone 10: Sculpted anatomical gripping martial hand with palm, thumb & 4 curled fingers (912-tri GLB)
+      if (assets?.models.heroHand) {
+        const hand = new THREE.Mesh(assets.models.heroHand, skinMat);
+        hand.position.set(0, -0.27, 0.01);
+        hand.scale.set(side > 0 ? 1 : -1, 1, 1);
+        hand.castShadow = true;
+        elbow.add(hand);
+      } else {
+        const fist = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), skinMat);
+        fist.position.y = -0.31;
+        elbow.add(fist);
+      }
 
-      handMount.position.set(0, -0.31, 0.03);
+      handMount.position.set(0, -0.32, 0.032);
       handMount.rotation.x = Math.PI * 0.5;
       elbow.add(handMount);
     };
@@ -563,6 +589,12 @@ export class CharacterRig {
       this.rightElbow.rotation.set(-0.7, 0, 0);
       this.leftShoulder.rotation.set(-0.65, -0.35, 0.35);
       this.leftElbow.rotation.set(-0.8, 0, 0);
+    } else if (state.weapon === 'dual_sabers') {
+      // Wide balanced twin-saber guard keeping BOTH arms & hands clearly outside the cape
+      this.rightShoulder.rotation.set(-0.68, 0.24, -0.46);
+      this.rightElbow.rotation.set(-0.62, 0, 0);
+      this.leftShoulder.rotation.set(-0.62, -0.28, 0.48);
+      this.leftElbow.rotation.set(-0.68, 0, 0);
     } else if (state.weapon === 'fists') {
       this.rightShoulder.rotation.set(-0.85, -0.25, -0.2);
       this.rightElbow.rotation.set(-1.15, 0, 0);
@@ -586,13 +618,23 @@ export class CharacterRig {
       const ease = p < 0.45 ? p / 0.45 : 1 - (p - 0.45) / 0.55;
 
       if (state.attackType === 'heavy') {
-        // Dramatic Qi-infused heavy slam / spin-slash
-        this.torso.rotation.y = -1.2 + p * 3.0;
-        this.torso.rotation.x = 0.32 * swing;
-        this.rightShoulder.rotation.set(-2.3 + p * 2.9, 0.4, -0.5 * swing);
-        this.rightElbow.rotation.set(-0.25, 0, 0);
-        this.leftShoulder.rotation.set(-1.6 + p * 1.9, -0.5, 0.55);
-        this.leftElbow.rotation.set(-0.5, 0, 0);
+        if (state.weapon === 'dual_sabers') {
+          // Outward Twin-Dao Cross-Slash: both arms & gripping hands extend cleanly outside the cape
+          this.torso.rotation.y = -0.85 + p * 2.1;
+          this.torso.rotation.x = 0.24 * swing;
+          this.rightShoulder.rotation.set(-1.35 + p * 1.65, 0.35, -0.78 - 0.28 * swing);
+          this.rightElbow.rotation.set(-0.35, 0, 0);
+          this.leftShoulder.rotation.set(-1.25 + p * 1.45, -0.35, 0.82 + 0.26 * swing);
+          this.leftElbow.rotation.set(-0.38, 0, 0);
+        } else {
+          // Dramatic Qi-infused heavy slam / spin-slash
+          this.torso.rotation.y = -1.2 + p * 3.0;
+          this.torso.rotation.x = 0.32 * swing;
+          this.rightShoulder.rotation.set(-2.3 + p * 2.9, 0.4, -0.5 * swing);
+          this.rightElbow.rotation.set(-0.25, 0, 0);
+          this.leftShoulder.rotation.set(-1.6 + p * 1.9, -0.5, 0.55);
+          this.leftElbow.rotation.set(-0.5, 0, 0);
+        }
       } else {
         const step = state.comboStep % 4;
         if (state.weapon === 'fists') {

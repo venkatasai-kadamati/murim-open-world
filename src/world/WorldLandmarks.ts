@@ -229,41 +229,73 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
           g.add(lintel);
         }
 
-        // Dark timber door frame on front
+        // Dark timber door frame, gilded calligraphy plaque (bian'e), & carved Chinese chuangling latticework windows
         if (s === 0) {
+          const windowLatticeMat = new THREE.MeshStandardMaterial({
+            map: assets?.pbr.windowLattice ?? null,
+            emissive: new THREE.Color(0xd98a36),
+            emissiveMap: assets?.pbr.windowLattice ?? null,
+            emissiveIntensity: 0.72,
+            roughness: 0.65,
+            metalness: 0.05,
+          });
+          const plaqueMat = new THREE.MeshStandardMaterial({
+            map: assets?.pbr.plaqueCalligraphy ?? null,
+            roughness: 0.45,
+            metalness: 0.35,
+          });
+
           const door = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.1, 0.35), woodMat);
           door.position.set(0, baseY + 1.55, d * 0.5 - 0.16);
           g.add(door);
-          // Warm interior window glow strips with carved dark-timber latticework mullions (gezi)
-          const win = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 1.1, 0.12), lanternMat);
-          win.position.set(0, baseY + 2.4, d * 0.5 - 0.2);
+
+          // Gilded obsidian calligraphy signboard plaque (bian'e) over entrance
+          const plaque = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.05, 0.16), plaqueMat);
+          plaque.position.set(0, baseY + floorH - 0.62, d * 0.5 + 0.14);
+          plaque.rotation.x = 0.12;
+          g.add(plaque);
+
+          // Carved stone entry steps (shijie) leading up to the hall threshold
+          for (let st = 0; st < 3; st++) {
+            const step = new THREE.Mesh(
+              new THREE.BoxGeometry(3.8 + st * 0.45, 0.24, 0.55),
+              stoneMat
+            );
+            step.position.set(0, 0.62 - st * 0.22, d * 0.5 + 0.5 + st * 0.48);
+            step.receiveShadow = true;
+            g.add(step);
+          }
+
+          // Front warm candlelit paper-lattice windows (no flat yellow washout)
+          const win = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 1.35, 0.12), windowLatticeMat);
+          win.position.set(0, baseY + 2.35, d * 0.5 - 0.2);
           g.add(win);
 
-          const mullionCount = Math.max(3, Math.floor(w * 0.85));
-          for (let m = 0; m <= mullionCount; m++) {
-            const mx = -w * 0.31 + (m / mullionCount) * (w * 0.62);
-            const bar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.16, 0.18), woodMat);
-            bar.position.set(mx, baseY + 2.4, d * 0.5 - 0.18);
-            g.add(bar);
-          }
-          const hBar = new THREE.Mesh(new THREE.BoxGeometry(w * 0.64, 0.08, 0.18), woodMat);
-          hBar.position.set(0, baseY + 2.4, d * 0.5 - 0.18);
-          g.add(hBar);
-
-          // Side-wall carved latticework windows (gezi) + vertical dark-timber studs so side elevations never look bare
+          // Side-wall warm carved chuangling latticework windows
           for (const side of [-1, 1]) {
-            const swin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, d * 0.44), lanternMat);
-            swin.position.set(side * (w * 0.5 - 0.2), baseY + 2.4, 0);
+            const swin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.25, d * 0.52), windowLatticeMat);
+            swin.position.set(side * (w * 0.5 - 0.2), baseY + 2.35, 0);
             g.add(swin);
-            const shBar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, d * 0.46), woodMat);
-            shBar.position.set(side * (w * 0.5 - 0.18), baseY + 2.4, 0);
-            g.add(shBar);
-            for (let sm = 0; sm <= 4; sm++) {
-              const sz = -d * 0.22 + (sm / 4) * (d * 0.44);
-              const sbar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.06, 0.08), woodMat);
-              sbar.position.set(side * (w * 0.5 - 0.18), baseY + 2.4, sz);
-              g.add(sbar);
+          }
+        } else {
+          // Upper-story wrap-around carved vermilion temple balcony balustrade (langgan)
+          const railY = baseY + 0.72;
+          for (const rz of [-d * 0.5 - 0.18, d * 0.5 + 0.18]) {
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.1, 0.1), pMat);
+            rail.position.set(0, railY, rz);
+            g.add(rail);
+            const postCount = Math.max(4, Math.floor(w / 1.8));
+            for (let pi = 0; pi <= postCount; pi++) {
+              const px = -w * 0.5 + (pi / postCount) * w;
+              const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.08), pMat);
+              post.position.set(px, baseY + 0.36, rz);
+              g.add(post);
             }
+          }
+          for (const rx of [-w * 0.5 - 0.18, w * 0.5 + 0.18]) {
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, d + 0.4), pMat);
+            rail.position.set(rx, railY, 0);
+            g.add(rail);
           }
         }
       }
