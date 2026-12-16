@@ -278,9 +278,19 @@ export class EnemyManager {
     if (e.state === 'dead') return { killed: false, postureBroken: false };
 
     const mult = e.state === 'stagger' ? 1.45 : 1.0;
+    const prevRatio = e.hp / e.maxHp;
     e.hp = Math.max(0, e.hp - damage * mult);
     e.posture = Math.min(e.maxPosture, e.posture + postureDamage);
     e.hitRecoil = 1.0;
+
+    // Iron-Fang Patriarch Phase 2 Ignition (below 50% HP): Crimson Blood-Qi eruption!
+    if (e.isBoss && prevRatio >= 0.5 && e.hp > 0 && e.hp / e.maxHp < 0.5) {
+      e.damage = Math.round(e.damage * 1.3);
+      e.moveSpeed = e.moveSpeed * 1.18;
+      e.attackRange = 5.4;
+      vfx.spawnShockwave(e.pos, 0xff2b1f, 9.5);
+      vfx.spawnSparks(new THREE.Vector3(e.pos.x, e.pos.y + 1.5, e.pos.z), 0xff3b2f, 44, 11);
+    }
 
     // Slight knockback
     const kb = e.isBoss ? 0.35 : 0.85;

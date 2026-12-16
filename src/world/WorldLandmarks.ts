@@ -209,10 +209,21 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
           const door = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.1, 0.35), woodMat);
           door.position.set(0, baseY + 1.55, d * 0.5 - 0.16);
           g.add(door);
-          // Warm interior window glow strips
+          // Warm interior window glow strips with carved dark-timber latticework mullions (gezi)
           const win = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 1.1, 0.12), lanternMat);
           win.position.set(0, baseY + 2.4, d * 0.5 - 0.2);
           g.add(win);
+
+          const mullionCount = Math.max(3, Math.floor(w * 0.85));
+          for (let m = 0; m <= mullionCount; m++) {
+            const mx = -w * 0.31 + (m / mullionCount) * (w * 0.62);
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.16, 0.18), woodMat);
+            bar.position.set(mx, baseY + 2.4, d * 0.5 - 0.18);
+            g.add(bar);
+          }
+          const hBar = new THREE.Mesh(new THREE.BoxGeometry(w * 0.64, 0.08, 0.18), woodMat);
+          hBar.position.set(0, baseY + 2.4, d * 0.5 - 0.18);
+          g.add(hBar);
         }
       }
 
@@ -581,6 +592,16 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
   });
 
   // ===== 4. IRON-BLOOD FORTRESS (NE Crimson Crags, x≈245, z≈-205) =====
+  // Carved obsidian-basalt boss courtyard flagstones
+  const fortFloorMat = darkStoneMat.clone();
+  fortFloorMat.map = tex.stoneBrick.map.clone();
+  fortFloorMat.map.repeat.set(16, 16);
+  fortFloorMat.map.needsUpdate = true;
+  const fortCourtyard = new THREE.Mesh(new THREE.CylinderGeometry(40, 43, 1.4, 24), fortFloorMat);
+  fortCourtyard.position.set(245, 43.35, -205);
+  fortCourtyard.receiveShadow = true;
+  scene.add(fortCourtyard);
+
   // Fortress Entrance Gatehouse
   buildPaifang(208, -168, -0.78, 13, darkStoneMat);
 

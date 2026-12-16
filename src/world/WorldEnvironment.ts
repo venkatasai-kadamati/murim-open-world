@@ -275,6 +275,36 @@ export function createWorldEnvironment(
     mistPlanes.push(m);
   }
 
+  // ===== 6b. Volumetric Sunbeam God-Ray Light Shafts =====
+  const godRayMat = new THREE.MeshBasicMaterial({
+    map: tex.godRay,
+    color: 0xffdfa8,
+    transparent: true,
+    opacity: 0.28,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const rayConfigs = [
+    { x: -206, y: 72, z: -214, w: 18, h: 48, ry: 0.45 },
+    { x: -232, y: 74, z: -234, w: 16, h: 46, ry: -0.3 },
+    { x: -12, y: 24, z: 12, w: 22, h: 48, ry: 0.25 },
+    { x: 18, y: 22, z: -8, w: 20, h: 44, ry: -0.4 },
+    { x: -222, y: 28, z: 226, w: 18, h: 48, ry: 0.6 },
+    { x: -248, y: 26, z: 242, w: 16, h: 46, ry: -0.2 },
+    { x: 244, y: 58, z: -206, w: 20, h: 52, ry: 0.35 },
+  ];
+  for (const rc of rayConfigs) {
+    const g = new THREE.Group();
+    g.position.set(rc.x, rc.y, rc.z);
+    g.rotation.set(0.24, rc.ry, -0.32);
+    const p1 = new THREE.Mesh(new THREE.PlaneGeometry(rc.w, rc.h), godRayMat);
+    const p2 = new THREE.Mesh(new THREE.PlaneGeometry(rc.w, rc.h), godRayMat);
+    p2.rotation.y = Math.PI * 0.5;
+    g.add(p1, p2);
+    scene.add(g);
+  }
+
   // ===== 7. Atmospheric Time-of-Day Presets =====
   let currentPreset: TimePreset = 'golden';
   const sunDirection = new THREE.Vector3();

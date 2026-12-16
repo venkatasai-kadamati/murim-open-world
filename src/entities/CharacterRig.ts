@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CharacterPreset, WeaponId } from '../types';
 import { buildWeaponVisual, WeaponVisualSet } from './WeaponModels';
+import { getTextureLibrary } from '../textures/ProceduralTextures';
 
 export interface AnimState {
   speed: number; // 0..1 normalized run speed
@@ -50,15 +51,25 @@ export class CharacterRig {
   }
 
   private buildBody(p: CharacterPreset): void {
+    const tex = getTextureLibrary();
+    const isBoss = p.shoulderScale > 1.2;
+
     const primaryMat = new THREE.MeshStandardMaterial({
       color: p.primaryColor,
-      roughness: 0.72,
-      metalness: 0.08,
+      map: tex.silkBrocade.map,
+      normalMap: tex.silkBrocade.normalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: tex.silkBrocade.roughnessMap,
+      roughness: 0.76,
+      metalness: isBoss ? 0.28 : 0.1,
     });
     const secondaryMat = new THREE.MeshStandardMaterial({
       color: p.secondaryColor,
-      roughness: 0.78,
-      metalness: 0.04,
+      map: tex.silkBrocade.map,
+      normalMap: tex.silkBrocade.normalMap,
+      normalScale: new THREE.Vector2(0.35, 0.35),
+      roughness: 0.8,
+      metalness: 0.05,
     });
     const trimMat = new THREE.MeshStandardMaterial({
       color: p.trimColor,
@@ -106,11 +117,19 @@ export class CharacterRig {
     belt.position.y = 0.05;
     this.hips.add(belt);
 
-    // Flowing robe coat-tail & sashes
-    this.cloakPanel = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.68, 0.04), primaryMat);
-    this.cloakPanel.position.set(0, -0.34, -0.18);
+    // Flowing layered robe coat-tail, back war cape & twin waist sashes
+    this.cloakPanel = new THREE.Mesh(
+      new THREE.BoxGeometry(isBoss ? 0.56 : 0.44, isBoss ? 0.82 : 0.7, 0.04),
+      isBoss ? new THREE.MeshStandardMaterial({ color: 0x5c1111, roughness: 0.82 }) : primaryMat
+    );
+    this.cloakPanel.position.set(0, isBoss ? -0.4 : -0.34, -0.19);
     this.cloakPanel.castShadow = true;
     this.hips.add(this.cloakPanel);
+
+    // Ornate gold/jade waist trim band on lower coat
+    const coatTrim = new THREE.Mesh(new THREE.BoxGeometry(isBoss ? 0.57 : 0.45, 0.05, 0.05), trimMat);
+    coatTrim.position.set(0, isBoss ? -0.36 : -0.31, 0);
+    this.cloakPanel.add(coatTrim);
 
     this.sashLeft = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.58, 0.03), secondaryMat);
     this.sashLeft.position.set(-0.18, -0.3, 0.15);
@@ -133,19 +152,36 @@ export class CharacterRig {
     chest.castShadow = true;
     this.torso.add(chest);
 
-    // Crossed martial robe lapel
+    // Crossed martial robe lapel (jiaoling) + gold collar trim
     const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.44, 0.26), secondaryMat);
     lapel.position.set(0, 0.28, 0.04);
     lapel.scale.set(1, 1, 0.75);
     this.torso.add(lapel);
 
-    // Armored shoulder pauldrons
+    const collarL = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.34, 0.04), trimMat);
+    collarL.position.set(-0.07, 0.36, 0.155);
+    collarL.rotation.z = -0.38;
+    this.torso.add(collarL);
+
+    const collarR = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.34, 0.04), trimMat);
+    collarR.position.set(0.07, 0.36, 0.155);
+    collarR.rotation.z = 0.38;
+    this.torso.add(collarR);
+
+    // Armored shoulder pauldrons (layered + boss demon spikes)
     for (const side of [-1, 1]) {
-      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.13 * p.shoulderScale, 8, 6), trimMat);
-      pauldron.scale.set(1.2, 0.65, 1.0);
+      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.14 * p.shoulderScale, 10, 8), trimMat);
+      pauldron.scale.set(1.24, 0.65, 1.05);
       pauldron.position.set(side * 0.28 * p.shoulderScale, 0.5, 0);
       pauldron.castShadow = true;
       this.torso.add(pauldron);
+
+      if (isBoss) {
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.24, 6), trimMat);
+        spike.position.set(side * 0.38 * p.shoulderScale, 0.62, 0);
+        spike.rotation.z = -side * 0.55;
+        this.torso.add(spike);
+      }
     }
 
     // Neck & Head
@@ -161,6 +197,39 @@ export class CharacterRig {
     skull.position.y = 0.18;
     skull.castShadow = true;
     this.head.add(skull);
+
+    // Subtle facial features (eyes & brows; glowing crimson eyes for Iron-Fang Patriarch)
+    const eyeMat = isBoss
+      ? new THREE.MeshBasicMaterial({ color: 0xff2b1f })
+      : new THREE.MeshStandardMaterial({ color: 0x161412, roughness: 0.3 });
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.015, 0.02), eyeMat);
+      eye.position.set(side * 0.048, 0.2, 0.128);
+      this.head.add(eye);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.01, 0.02), hairMat);
+      brow.position.set(side * 0.048, 0.225, 0.128);
+      brow.rotation.z = side * (isBoss ? -0.22 : -0.08);
+      this.head.add(brow);
+    }
+
+    // Iron-Fang Patriarch horned obsidian war helm
+    if (isBoss) {
+      const helmMat = new THREE.MeshStandardMaterial({
+        color: 0x1a1516,
+        roughness: 0.38,
+        metalness: 0.72,
+      });
+      const helm = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.165, 0.14, 10), helmMat);
+      helm.position.set(0, 0.28, 0);
+      this.head.add(helm);
+      for (const side of [-1, 1]) {
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.34, 6), trimMat);
+        horn.position.set(side * 0.15, 0.38, 0.03);
+        horn.rotation.z = -side * 0.45;
+        horn.rotation.x = 0.25;
+        this.head.add(horn);
+      }
+    }
 
     // Hair cap + traditional Murim topknot + flowing ribbon
     const hairCap = new THREE.Mesh(

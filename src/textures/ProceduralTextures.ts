@@ -350,12 +350,14 @@ export interface TextureLibrary {
   redLacquer: PBRTextureSet;
   slateRoof: PBRTextureSet;
   plasterWall: PBRTextureSet;
+  silkBrocade: PBRTextureSet;
   waterNormal: THREE.CanvasTexture;
   pineBough: THREE.CanvasTexture;
   bambooLeaf: THREE.CanvasTexture;
   willowFrond: THREE.CanvasTexture;
   grassBlade: THREE.CanvasTexture;
   fireSprite: THREE.CanvasTexture;
+  godRay: THREE.CanvasTexture;
 }
 
 let cachedLibrary: TextureLibrary | null = null;
@@ -495,24 +497,73 @@ export function getTextureLibrary(): TextureLibrary {
     4.6
   );
 
-  // 7. Aged weathered lime-plaster wall
+  // 7. Ancient weathered lime-plaster wall with rain streaks & damp moss along lower base
   const plasterWall = buildTextureSet(
     256,
     2,
     (u, v) => {
       const n = fbmTileable(u, v, 6, 4, 521);
-      const stain = Math.max(0, 1 - v * 2.4) * fbmTileable(u, v, 8, 2, 541) * 48;
-      const base = 188 + n * 24 - stain;
+      const streak = fbmTileable(u * 2.5, v * 0.4, 8, 3, 557);
+      const topGrime = Math.max(0, (v - 0.72) / 0.28) * streak * 44;
+      const mossBottom = Math.max(0, 1 - v * 3.1) * fbmTileable(u, v, 10, 3, 541);
+      const crack = Math.abs(fbmTileable(u, v, 14, 2, 577) - 0.5) < 0.025 ? 24 : 0;
+      const base = 152 + n * 22 - topGrime - crack;
       return {
-        r: base,
-        g: base * 0.95,
-        b: base * 0.86,
-        h: 0.5 + n * 0.28,
-        rough: 0.88 + n * 0.1,
+        r: base - mossBottom * 48,
+        g: base * 0.94 - mossBottom * 22,
+        b: base * 0.84 - mossBottom * 46,
+        h: 0.5 + n * 0.3 - crack * 0.015,
+        rough: 0.9 + n * 0.08,
       };
     },
-    1.8
+    2.4
   );
+
+  // 7b. Woven Eastern silk brocade & lamellar fabric texture for martial arts robes
+  const silkBrocade = buildTextureSet(
+    256,
+    3,
+    (u, v) => {
+      const weave =
+        Math.sin(u * Math.PI * 2 * 32) * 0.5 + Math.cos(v * Math.PI * 2 * 32) * 0.5;
+      const scroll =
+        Math.sin((u * 6 + Math.sin(v * Math.PI * 2 * 3) * 0.25) * Math.PI * 2) *
+        Math.cos((v * 6 + Math.cos(u * Math.PI * 2 * 3) * 0.25) * Math.PI * 2);
+      const n = fbmTileable(u, v, 8, 2, 601);
+      const val = 205 + weave * 10 + scroll * 20 + (n - 0.5) * 18;
+      return {
+        r: val,
+        g: val,
+        b: val,
+        h: 0.5 + weave * 0.16 + scroll * 0.22,
+        rough: 0.66 - scroll * 0.14,
+      };
+    },
+    2.2
+  );
+
+  // 7c. Soft volumetric god-ray light shaft sprite
+  const gc = document.createElement('canvas');
+  gc.width = 128;
+  gc.height = 256;
+  const gctx = gc.getContext('2d')!;
+  const vGrad = gctx.createLinearGradient(0, 0, 0, 256);
+  vGrad.addColorStop(0.0, 'rgba(255, 232, 184, 0.0)');
+  vGrad.addColorStop(0.22, 'rgba(255, 232, 184, 0.32)');
+  vGrad.addColorStop(0.75, 'rgba(255, 224, 168, 0.14)');
+  vGrad.addColorStop(1.0, 'rgba(255, 218, 156, 0.0)');
+  gctx.fillStyle = vGrad;
+  gctx.fillRect(0, 0, 128, 256);
+  gctx.globalCompositeOperation = 'destination-in';
+  const hGrad = gctx.createLinearGradient(0, 0, 128, 0);
+  hGrad.addColorStop(0.0, 'rgba(255,255,255,0)');
+  hGrad.addColorStop(0.35, 'rgba(255,255,255,0.85)');
+  hGrad.addColorStop(0.5, 'rgba(255,255,255,1)');
+  hGrad.addColorStop(0.65, 'rgba(255,255,255,0.85)');
+  hGrad.addColorStop(1.0, 'rgba(255,255,255,0)');
+  gctx.fillStyle = hGrad;
+  gctx.fillRect(0, 0, 128, 256);
+  const godRay = new THREE.CanvasTexture(gc);
 
   // 8. Tileable water ripple normal map
   const waterSize = 256;
@@ -538,12 +589,14 @@ export function getTextureLibrary(): TextureLibrary {
     redLacquer,
     slateRoof,
     plasterWall,
+    silkBrocade,
     waterNormal,
     pineBough: createPineBoughTexture(),
     bambooLeaf: createBambooLeafTexture(),
     willowFrond: createWillowFrondTexture(),
     grassBlade: createGrassBladeTexture(),
     fireSprite: createFireSpriteTexture(),
+    godRay,
   };
   return cachedLibrary;
 }
