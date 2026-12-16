@@ -187,20 +187,29 @@ export class CharacterRig {
     collarR.rotation.z = 0.38;
     this.torso.add(collarR);
 
-    // Armored shoulder pauldrons (multi-tiered + towering boss demon spikes)
+    // Layered curved Chinese lamellar shoulder armor plates (jianjia)
     for (const side of [-1, 1]) {
-      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.145 * p.shoulderScale, 12, 10), trimMat);
-      pauldron.scale.set(1.26, 0.68, 1.08);
-      pauldron.position.set(side * 0.28 * p.shoulderScale, 0.5, 0);
-      pauldron.castShadow = true;
-      this.torso.add(pauldron);
-
-      if (isBoss) {
-        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.36, 8), trimMat);
-        spike.position.set(side * 0.4 * p.shoulderScale, 0.68, 0);
-        spike.rotation.z = -side * 0.52;
-        this.torso.add(spike);
+      const pauldronGroup = new THREE.Group();
+      pauldronGroup.position.set(side * 0.27 * p.shoulderScale, 0.51, 0);
+      pauldronGroup.rotation.z = -side * 0.24;
+      for (let tier = 0; tier < 3; tier++) {
+        const r = (0.145 - tier * 0.014) * p.shoulderScale;
+        const plate = new THREE.Mesh(
+          new THREE.CylinderGeometry(r * 0.82, r * 1.12, 0.065, 10, 1, false, -Math.PI * 0.55, Math.PI * 1.1),
+          tier === 0 ? trimMat : primaryMat
+        );
+        plate.position.set(side * tier * 0.022, -tier * 0.055, 0);
+        plate.rotation.y = side > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+        plate.castShadow = true;
+        pauldronGroup.add(plate);
       }
+      if (isBoss) {
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.38, 8), trimMat);
+        spike.position.set(side * 0.14 * p.shoulderScale, 0.16, 0);
+        spike.rotation.z = -side * 0.42;
+        pauldronGroup.add(spike);
+      }
+      this.torso.add(pauldronGroup);
     }
 
     // Neck & Head
@@ -287,20 +296,36 @@ export class CharacterRig {
     this.hairRibbon.position.set(0, 0.14, -0.17);
     this.head.add(this.hairRibbon);
 
-    // Iconic woven bamboo conical Jianghu hat (douli) for Iron-Mountain Vagabond
+    // Iconic curved woven bamboo Jianghu hat (douli) with radial ribs & dark rim band
     if (p.id === 'tie_cang' && p.shoulderScale < 1.2) {
       const hatMat = new THREE.MeshStandardMaterial({
-        color: 0x6b5638,
+        color: 0x6b5435,
+        map: tex.silkBrocade.map,
+        normalMap: tex.silkBrocade.normalMap,
+        normalScale: new THREE.Vector2(0.7, 0.7),
         roughness: 0.88,
         metalness: 0.04,
+        side: THREE.DoubleSide,
       });
-      const douli = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.19, 14), hatMat);
-      douli.position.set(0, 0.34, 0);
+      const hatPts = [
+        new THREE.Vector2(0.0, 0.22),
+        new THREE.Vector2(0.12, 0.18),
+        new THREE.Vector2(0.28, 0.11),
+        new THREE.Vector2(0.42, 0.03),
+        new THREE.Vector2(0.49, -0.01),
+      ];
+      const douli = new THREE.Mesh(new THREE.LatheGeometry(hatPts, 18), hatMat);
+      douli.position.set(0, 0.27, 0);
       douli.castShadow = true;
       this.head.add(douli);
+
+      const rimBand = new THREE.Mesh(new THREE.TorusGeometry(0.485, 0.014, 6, 18), bootMat);
+      rimBand.rotation.x = Math.PI / 2;
+      rimBand.position.set(0, 0.26, 0);
+      this.head.add(rimBand);
     }
 
-    // Arms (Left & Right)
+    // Arms (Left & Right) with flared martial-arts hanfu sleeves & bronze wrist bracers (huwan)
     const buildArm = (
       side: number,
       shoulder: THREE.Group,
@@ -310,7 +335,7 @@ export class CharacterRig {
       shoulder.position.set(side * 0.3 * p.shoulderScale, 0.48, 0);
       this.torso.add(shoulder);
 
-      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.058, 0.32, 8), primaryMat);
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.088, 0.32, 10), primaryMat);
       upper.position.y = -0.16;
       upper.castShadow = true;
       shoulder.add(upper);
@@ -318,10 +343,17 @@ export class CharacterRig {
       elbow.position.y = -0.32;
       shoulder.add(elbow);
 
-      const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.046, 0.3, 8), secondaryMat);
-      fore.position.y = -0.15;
-      fore.castShadow = true;
-      elbow.add(fore);
+      // Flared upper sleeve cuff
+      const sleeveCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.052, 0.16, 10), secondaryMat);
+      sleeveCuff.position.y = -0.08;
+      sleeveCuff.castShadow = true;
+      elbow.add(sleeveCuff);
+
+      // Wrapped bronze martial wrist bracer (huwan)
+      const bracer = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.045, 0.16, 10), trimMat);
+      bracer.position.y = -0.22;
+      bracer.castShadow = true;
+      elbow.add(bracer);
 
       const fist = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), skinMat);
       fist.position.y = -0.31;

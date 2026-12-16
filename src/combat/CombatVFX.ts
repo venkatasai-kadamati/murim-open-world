@@ -69,7 +69,40 @@ export class CombatVFX {
     this.trailGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     this.trailGeo.setIndex(indices);
 
+    // Calligraphy ink-and-gold Qi slash ribbon texture (razor core + smoky ink/gold feathering)
+    const tc = document.createElement('canvas');
+    tc.width = 256;
+    tc.height = 64;
+    const tctx = tc.getContext('2d')!;
+    const tGrad = tctx.createLinearGradient(0, 0, 256, 0);
+    tGrad.addColorStop(0.0, 'rgba(255,255,255,0.96)');
+    tGrad.addColorStop(0.35, 'rgba(255,235,175,0.68)');
+    tGrad.addColorStop(0.75, 'rgba(255,190,105,0.22)');
+    tGrad.addColorStop(1.0, 'rgba(255,160,80,0.0)');
+    tctx.fillStyle = tGrad;
+    tctx.fillRect(0, 0, 256, 64);
+    tctx.globalCompositeOperation = 'destination-in';
+    const vGrad = tctx.createLinearGradient(0, 0, 0, 64);
+    vGrad.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+    vGrad.addColorStop(0.18, 'rgba(255,255,255,1.0)');
+    vGrad.addColorStop(0.65, 'rgba(255,255,255,0.55)');
+    vGrad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+    tctx.fillStyle = vGrad;
+    tctx.fillRect(0, 0, 256, 64);
+    const trailTex = new THREE.CanvasTexture(tc);
+
+    const uvs = new Float32Array(vertCount * 2);
+    for (let i = 0; i < this.trailSegments; i++) {
+      const u = i / (this.trailSegments - 1);
+      uvs[i * 4 + 0] = u;
+      uvs[i * 4 + 1] = 0;
+      uvs[i * 4 + 2] = u;
+      uvs[i * 4 + 3] = 1;
+    }
+    this.trailGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+
     this.trailMat = new THREE.MeshBasicMaterial({
+      map: trailTex,
       color: 0x8be2ff,
       transparent: true,
       opacity: 0.0,

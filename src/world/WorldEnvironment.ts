@@ -52,8 +52,8 @@ export function createWorldEnvironment(
   sunLight.shadow.camera.right = shadowHalf;
   sunLight.shadow.camera.top = shadowHalf;
   sunLight.shadow.camera.bottom = -shadowHalf;
-  sunLight.shadow.bias = -0.00065;
-  sunLight.shadow.normalBias = 0.22;
+  sunLight.shadow.bias = -0.0012;
+  sunLight.shadow.normalBias = 0.48;
   scene.add(sunLight);
   scene.add(sunLight.target);
 
@@ -170,31 +170,89 @@ export function createWorldEnvironment(
   terrainMesh.receiveShadow = true;
   scene.add(terrainMesh);
 
-  // ===== 4. Deep Emerald Jade River Water =====
-  const waterGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, 1, 1);
+  // ===== 4. Custom GLSL Animated Fresnel & Sun-Glint River Water =====
+  const waterGeo = new THREE.PlaneGeometry(WORLD_SIZE * 0.96, WORLD_SIZE * 0.96, 48, 48);
   waterGeo.rotateX(-Math.PI / 2);
-  const waterNormal = tex.waterNormal.clone();
-  waterNormal.needsUpdate = true;
-  waterNormal.repeat.set(42, 42);
 
-  const waterMat = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color(0x0d2f31),
-    emissive: new THREE.Color(0x031113),
-    emissiveIntensity: 0.3,
-    normalMap: waterNormal,
-    normalScale: new THREE.Vector2(0.48, 0.48),
-    roughness: 0.11,
-    metalness: 0.16,
-    clearcoat: 0.92,
-    clearcoatRoughness: 0.08,
-    reflectivity: 0.95,
+  const waterUniforms = {
+    uTime: { value: 0 },
+    uSunDir: { value: new THREE.Vector3(0.4, 0.35, -0.8).normalize() },
+    uSunColor: { value: new THREE.Color(0xffd28e) },
+    uDeepColor: { value: new THREE.Color(0x0a1c21) },
+    uShallowColor: { value: new THREE.Color(0x183f46) },
+    uSkyColor: { value: new THREE.Color(0x648399) },
+    uFogColor: { value: new THREE.Color(0x8e918b) },
+    uFogDensity: { value: 0.00145 },
+  };
+
+  const waterMat = new THREE.ShaderMaterial({
+    uniforms: waterUniforms,
     transparent: true,
-    opacity: 0.9,
+    vertexShader: `
+      uniform float uTime;
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        float wave = sin(wp.x * 0.14 + uTime * 1.4) * 0.06 + cos(wp.z * 0.11 - uTime * 1.1) * 0.05;
+        wp.y += wave;
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform vec3 uDeepColor;
+      uniform vec3 uShallowColor;
+      uniform vec3 uSkyColor;
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      varying vec3 vWorldPos;
+
+      float waveHeight(vec2 p) {
+        float w = 0.0;
+        w += sin(p.x * 0.42 + p.y * 0.28 + uTime * 1.6) * 0.35;
+        w += cos(p.x * 0.85 - p.y * 0.65 - uTime * 2.1) * 0.22;
+        w += sin(p.x * 1.9 + p.y * 1.4 + uTime * 2.9) * 0.12;
+        w += cos(p.x * 3.4 - p.y * 2.7 + uTime * 3.4) * 0.06;
+        return w;
+      }
+
+      void main() {
+        vec2 p = vWorldPos.xz;
+        float e = 0.18;
+        float hC = waveHeight(p);
+        float hX = waveHeight(p + vec2(e, 0.0));
+        float hZ = waveHeight(p + vec2(0.0, e));
+        vec3 N = normalize(vec3(hC - hX, 1.45, hC - hZ));
+
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        float ndotv = clamp(dot(N, V), 0.0, 1.0);
+        float fresnel = pow(1.0 - ndotv, 3.6);
+
+        vec3 baseWater = mix(uDeepColor, uShallowColor, 0.35 + 0.25 * hC);
+        vec3 col = mix(baseWater, uSkyColor * 0.72, fresnel * 0.68);
+
+        vec3 H = normalize(uSunDir + V);
+        float specTight = pow(max(dot(N, H), 0.0), 160.0) * 2.0;
+        float specBroad = pow(max(dot(N, H), 0.0), 28.0) * 0.2;
+        col += uSunColor * (specTight + specBroad);
+
+        float crest = smoothstep(0.48, 0.72, hC);
+        col = mix(col, vec3(0.68, 0.78, 0.8), crest * 0.22);
+
+        float dist = length(cameraPosition - vWorldPos);
+        float fogFactor = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
+        col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+
+        gl_FragColor = vec4(col, 0.94);
+      }
+    `,
   });
 
   const waterMesh = new THREE.Mesh(waterGeo, waterMat);
   waterMesh.position.y = WATER_Y;
-  waterMesh.receiveShadow = true;
   scene.add(waterMesh);
 
   // ===== 5. Cascading Mountain Waterfall at the Eastern Cliff of Jade-Mist Mountain =====
@@ -380,6 +438,14 @@ export function createWorldEnvironment(
     skyClone.material.uniforms['sunPosition'].value.copy(sunDirection);
     skyOnlyScene.add(skyClone);
 
+    waterUniforms.uSunDir.value.copy(sunDirection).normalize();
+    waterUniforms.uSunColor.value.copy(sunLight.color);
+    waterUniforms.uSkyColor.value.copy(hemiLight.color);
+    if (scene.fog instanceof THREE.FogExp2) {
+      waterUniforms.uFogColor.value.copy(scene.fog.color);
+      waterUniforms.uFogDensity.value = scene.fog.density;
+    }
+
     if (envRT) envRT.dispose();
     envRT = pmremGenerator.fromScene(skyOnlyScene, 0.04);
     scene.environment = envRT.texture;
@@ -398,8 +464,7 @@ export function createWorldEnvironment(
     sunLight.target.position.set(playerPos.x, playerPos.y, playerPos.z);
     sunLight.target.updateMatrixWorld();
 
-    waterNormal.offset.x = elapsed * 0.018;
-    waterNormal.offset.y = -elapsed * 0.032;
+    waterUniforms.uTime.value = elapsed;
     wfTex.offset.y = elapsed * 0.85;
 
     for (let i = 0; i < mistPlanes.length; i++) {

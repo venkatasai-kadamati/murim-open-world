@@ -305,24 +305,65 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
     scene.add(g);
   }
 
-  // ===== Helper: Bronze Incense / Fire Brazier =====
+  // ===== Helper: Ancient Three-Legged Bronze Tripod Cauldron (Ding) Brazier =====
+  const agedBronzeMat = new THREE.MeshStandardMaterial({
+    color: 0x3f3628,
+    map: tex.cliffRock.map,
+    normalMap: tex.cliffRock.normalMap,
+    normalScale: new THREE.Vector2(0.5, 0.5),
+    roughness: 0.52,
+    metalness: 0.72,
+  });
+
   function buildBrazier(x: number, z: number, withLight = false, yOverride?: number): void {
     const g = new THREE.Group();
     const y = yOverride ?? getTerrainHeight(x, z);
     g.position.set(x, y, z);
 
-    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.85, 1.25, 8), bronzeMat);
-    stand.position.y = 0.62;
-    stand.castShadow = true;
-    g.add(stand);
+    // Carved stone octagonal pedestal base
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.98, 0.28, 8), stoneMat);
+    base.position.y = 0.14;
+    base.receiveShadow = true;
+    g.add(base);
 
-    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.5, 0.65, 10), bronzeMat);
-    bowl.position.y = 1.45;
+    // Three curved bronze tripod legs
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.95, 8), agedBronzeMat);
+      leg.position.set(Math.cos(a) * 0.52, 0.72, Math.sin(a) * 0.52);
+      leg.rotation.z = -Math.cos(a) * 0.18;
+      leg.rotation.x = Math.sin(a) * 0.18;
+      leg.castShadow = true;
+      g.add(leg);
+    }
+
+    // Sculpted belly cauldron bowl (LatheGeometry)
+    const dingPts = [
+      new THREE.Vector2(0.32, 0.95),
+      new THREE.Vector2(0.68, 1.12),
+      new THREE.Vector2(0.82, 1.42),
+      new THREE.Vector2(0.74, 1.66),
+      new THREE.Vector2(0.92, 1.76),
+    ];
+    const bowl = new THREE.Mesh(new THREE.LatheGeometry(dingPts, 16), agedBronzeMat);
+    bowl.castShadow = true;
     g.add(bowl);
 
-    // Layered crossed additive fire billboards instead of primitive solid cone
+    // Ornate engraved bronze rim ring & twin ceremonial side ear-handles
+    const rimRing = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.06, 8, 18), bronzeMat);
+    rimRing.rotation.x = Math.PI / 2;
+    rimRing.position.y = 1.76;
+    g.add(rimRing);
+
+    for (const side of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.045, 6, 12, Math.PI), bronzeMat);
+      ear.position.set(side * 0.86, 1.84, 0);
+      g.add(ear);
+    }
+
+    // Layered crossed additive fire billboards
     const flameGroup = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.9), flameMat);
-    flameGroup.position.y = 2.35;
+    flameGroup.position.y = 2.42;
     const flameCross = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.9), flameMat);
     flameCross.rotation.y = Math.PI * 0.5;
     flameGroup.add(flameCross);
@@ -330,20 +371,20 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
 
     // Glowing coal bed inside bowl
     const coals = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.68, 0.68, 0.12, 8),
-      new THREE.MeshBasicMaterial({ color: 0xff621a })
+      new THREE.CylinderGeometry(0.72, 0.72, 0.12, 10),
+      new THREE.MeshBasicMaterial({ color: 0xff5a14 })
     );
-    coals.position.y = 1.72;
+    coals.position.y = 1.74;
     g.add(coals);
 
     let light: THREE.PointLight | undefined;
     if (withLight) {
       light = new THREE.PointLight(0xff7d2b, 20, 26, 1.7);
-      light.position.y = 2.6;
+      light.position.y = 2.65;
       g.add(light);
     }
 
-    animatedFlames.push({ mesh: flameGroup, light, baseY: 2.35, phase: x * 0.3 + z * 0.2 });
+    animatedFlames.push({ mesh: flameGroup, light, baseY: 2.42, phase: x * 0.3 + z * 0.2 });
     scene.add(g);
   }
 
