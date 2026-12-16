@@ -597,8 +597,9 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
   fortFloorMat.map = tex.stoneBrick.map.clone();
   fortFloorMat.map.repeat.set(16, 16);
   fortFloorMat.map.needsUpdate = true;
-  const fortCourtyard = new THREE.Mesh(new THREE.CylinderGeometry(40, 43, 1.4, 24), fortFloorMat);
-  fortCourtyard.position.set(245, 43.35, -205);
+  const fortGroundY = getTerrainHeight(245, -205);
+  const fortCourtyard = new THREE.Mesh(new THREE.CylinderGeometry(40, 43, 0.4, 24), fortFloorMat);
+  fortCourtyard.position.set(245, fortGroundY - 0.16, -205);
   fortCourtyard.receiveShadow = true;
   scene.add(fortCourtyard);
 
