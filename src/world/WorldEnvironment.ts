@@ -278,21 +278,25 @@ export function createWorldEnvironment(
   // ===== 6b. Volumetric Sunbeam God-Ray Light Shafts =====
   const godRayMat = new THREE.MeshBasicMaterial({
     map: tex.godRay,
-    color: 0xffdfa8,
+    color: 0xffe2a8,
     transparent: true,
-    opacity: 0.28,
+    opacity: 0.56,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
   const rayConfigs = [
-    { x: -206, y: 72, z: -214, w: 18, h: 48, ry: 0.45 },
-    { x: -232, y: 74, z: -234, w: 16, h: 46, ry: -0.3 },
-    { x: -12, y: 24, z: 12, w: 22, h: 48, ry: 0.25 },
-    { x: 18, y: 22, z: -8, w: 20, h: 44, ry: -0.4 },
-    { x: -222, y: 28, z: 226, w: 18, h: 48, ry: 0.6 },
-    { x: -248, y: 26, z: 242, w: 16, h: 46, ry: -0.2 },
-    { x: 244, y: 58, z: -206, w: 20, h: 52, ry: 0.35 },
+    // Jade-Mist Mountain Temple courtyard shafts
+    { x: -214, y: 74, z: -218, w: 18, h: 52, ry: 0.45 },
+    { x: -234, y: 76, z: -232, w: 20, h: 54, ry: -0.3 },
+    // Qinghe River Town & Stone Bridge shafts
+    { x: -18, y: 24, z: 36, w: 18, h: 48, ry: 0.3 },
+    { x: 10, y: 22, z: 4, w: 22, h: 50, ry: -0.35 },
+    // Whispering Bamboo Sea shrine shafts
+    { x: -234, y: 24, z: 234, w: 16, h: 50, ry: 0.5 },
+    { x: -248, y: 26, z: 246, w: 18, h: 52, ry: -0.25 },
+    // Iron-Blood Fortress crimson dusk shafts
+    { x: 258, y: 60, z: -222, w: 20, h: 54, ry: 0.35 },
   ];
   for (const rc of rayConfigs) {
     const g = new THREE.Group();

@@ -497,26 +497,26 @@ export function getTextureLibrary(): TextureLibrary {
     4.6
   );
 
-  // 7. Ancient weathered lime-plaster wall with rain streaks & damp moss along lower base
+  // 7. Ancient dark weathered lime-plaster wall with rain grime & deep damp moss along lower base
   const plasterWall = buildTextureSet(
     256,
     2,
     (u, v) => {
       const n = fbmTileable(u, v, 6, 4, 521);
-      const streak = fbmTileable(u * 2.5, v * 0.4, 8, 3, 557);
-      const topGrime = Math.max(0, (v - 0.72) / 0.28) * streak * 44;
-      const mossBottom = Math.max(0, 1 - v * 3.1) * fbmTileable(u, v, 10, 3, 541);
-      const crack = Math.abs(fbmTileable(u, v, 14, 2, 577) - 0.5) < 0.025 ? 24 : 0;
-      const base = 152 + n * 22 - topGrime - crack;
+      const streak = fbmTileable(u * 3.0, v * 0.35, 8, 3, 557);
+      const topGrime = Math.max(0, (v - 0.62) / 0.38) * streak * 42;
+      const mossBottom = Math.max(0, 1 - v * 2.4) * (0.45 + 0.55 * fbmTileable(u, v, 10, 3, 541));
+      const crack = Math.abs(fbmTileable(u, v, 14, 2, 577) - 0.5) < 0.03 ? 32 : 0;
+      const base = 98 + n * 24 - topGrime - crack;
       return {
-        r: base - mossBottom * 48,
-        g: base * 0.94 - mossBottom * 22,
-        b: base * 0.84 - mossBottom * 46,
-        h: 0.5 + n * 0.3 - crack * 0.015,
-        rough: 0.9 + n * 0.08,
+        r: Math.max(24, base - mossBottom * 54),
+        g: Math.max(28, base * 0.94 - mossBottom * 26),
+        b: Math.max(22, base * 0.82 - mossBottom * 52),
+        h: 0.5 + n * 0.32 - crack * 0.02,
+        rough: 0.92 + n * 0.06,
       };
     },
-    2.4
+    2.8
   );
 
   // 7b. Woven Eastern silk brocade & lamellar fabric texture for martial arts robes

@@ -143,18 +143,37 @@ export class CharacterRig {
     this.torso.position.y = 0.12;
     this.hips.add(this.torso);
 
-    const chest = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.25 * p.shoulderScale, 0.19, 0.54, 10),
-      primaryMat
-    );
-    chest.position.y = 0.28;
-    chest.scale.set(1.12, 1, 0.78);
+    // Sculpted anatomical LatheGeometry martial torso (broad shoulders -> tapered waist -> flared hip skirt)
+    const torsoPts = [
+      new THREE.Vector2(0.24, 0.0),
+      new THREE.Vector2(0.195, 0.1),
+      new THREE.Vector2(0.215 * p.shoulderScale, 0.28),
+      new THREE.Vector2(0.265 * p.shoulderScale, 0.48),
+      new THREE.Vector2(0.19 * p.shoulderScale, 0.56),
+      new THREE.Vector2(0.09, 0.58),
+    ];
+    const chestGeo = new THREE.LatheGeometry(torsoPts, 16);
+    const chest = new THREE.Mesh(chestGeo, primaryMat);
+    chest.scale.set(1.1, 1.0, 0.78);
     chest.castShadow = true;
     this.torso.add(chest);
 
+    // Sculpted flared hanfu lower robe skirt (LatheGeometry with natural drape)
+    const skirtPts = [
+      new THREE.Vector2(0.32, -0.68),
+      new THREE.Vector2(0.28, -0.42),
+      new THREE.Vector2(0.24, -0.16),
+      new THREE.Vector2(0.21, 0.02),
+    ];
+    const skirtGeo = new THREE.LatheGeometry(skirtPts, 14, -Math.PI * 0.65, Math.PI * 1.3);
+    const skirt = new THREE.Mesh(skirtGeo, primaryMat);
+    skirt.rotation.y = Math.PI;
+    skirt.castShadow = true;
+    this.hips.add(skirt);
+
     // Crossed martial robe lapel (jiaoling) + gold collar trim
-    const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.44, 0.26), secondaryMat);
-    lapel.position.set(0, 0.28, 0.04);
+    const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.42, 0.24), secondaryMat);
+    lapel.position.set(0, 0.29, 0.04);
     lapel.scale.set(1, 1, 0.75);
     this.torso.add(lapel);
 
@@ -168,18 +187,18 @@ export class CharacterRig {
     collarR.rotation.z = 0.38;
     this.torso.add(collarR);
 
-    // Armored shoulder pauldrons (layered + boss demon spikes)
+    // Armored shoulder pauldrons (multi-tiered + towering boss demon spikes)
     for (const side of [-1, 1]) {
-      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.14 * p.shoulderScale, 10, 8), trimMat);
-      pauldron.scale.set(1.24, 0.65, 1.05);
+      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.145 * p.shoulderScale, 12, 10), trimMat);
+      pauldron.scale.set(1.26, 0.68, 1.08);
       pauldron.position.set(side * 0.28 * p.shoulderScale, 0.5, 0);
       pauldron.castShadow = true;
       this.torso.add(pauldron);
 
       if (isBoss) {
-        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.24, 6), trimMat);
-        spike.position.set(side * 0.38 * p.shoulderScale, 0.62, 0);
-        spike.rotation.z = -side * 0.55;
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.36, 8), trimMat);
+        spike.position.set(side * 0.4 * p.shoulderScale, 0.68, 0);
+        spike.rotation.z = -side * 0.52;
         this.torso.add(spike);
       }
     }
@@ -192,43 +211,59 @@ export class CharacterRig {
     neck.position.y = 0.04;
     this.head.add(neck);
 
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.145, 12, 10), skinMat);
-    skull.scale.set(0.92, 1.06, 0.96);
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), skinMat);
+    skull.scale.set(0.92, 1.08, 0.96);
     skull.position.y = 0.18;
     skull.castShadow = true;
     this.head.add(skull);
 
-    // Subtle facial features (eyes & brows; glowing crimson eyes for Iron-Fang Patriarch)
+    // Subtle sculpted nose bridge & facial features (glowing crimson eyes for Iron-Fang Patriarch)
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.055, 5), skinMat);
+    nose.position.set(0, 0.17, 0.142);
+    nose.rotation.x = Math.PI * 0.42;
+    this.head.add(nose);
+
     const eyeMat = isBoss
-      ? new THREE.MeshBasicMaterial({ color: 0xff2b1f })
+      ? new THREE.MeshBasicMaterial({ color: 0xff2614 })
       : new THREE.MeshStandardMaterial({ color: 0x161412, roughness: 0.3 });
     for (const side of [-1, 1]) {
-      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.015, 0.02), eyeMat);
-      eye.position.set(side * 0.048, 0.2, 0.128);
+      const eye = new THREE.Mesh(
+        new THREE.BoxGeometry(isBoss ? 0.044 : 0.032, isBoss ? 0.022 : 0.015, 0.025),
+        eyeMat
+      );
+      eye.position.set(side * 0.05, 0.2, 0.13);
       this.head.add(eye);
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.01, 0.02), hairMat);
-      brow.position.set(side * 0.048, 0.225, 0.128);
-      brow.rotation.z = side * (isBoss ? -0.22 : -0.08);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.012, 0.025), hairMat);
+      brow.position.set(side * 0.05, 0.228, 0.13);
+      brow.rotation.z = side * (isBoss ? -0.28 : -0.08);
       this.head.add(brow);
     }
 
-    // Iron-Fang Patriarch horned obsidian war helm
+    // Iron-Fang Patriarch towering horned obsidian war helm + crimson glowing crown
     if (isBoss) {
       const helmMat = new THREE.MeshStandardMaterial({
-        color: 0x1a1516,
-        roughness: 0.38,
-        metalness: 0.72,
+        color: 0x141012,
+        roughness: 0.32,
+        metalness: 0.78,
       });
-      const helm = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.165, 0.14, 10), helmMat);
+      const helm = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.175, 0.18, 12), helmMat);
       helm.position.set(0, 0.28, 0);
       this.head.add(helm);
+      const crest = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.28, 6), trimMat);
+      crest.position.set(0, 0.44, 0.06);
+      this.head.add(crest);
       for (const side of [-1, 1]) {
-        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.34, 6), trimMat);
-        horn.position.set(side * 0.15, 0.38, 0.03);
-        horn.rotation.z = -side * 0.45;
-        horn.rotation.x = 0.25;
-        this.head.add(horn);
+        // Dramatic sweeping bull-demon horns
+        const hornBase = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.46, 8), trimMat);
+        hornBase.position.set(side * 0.22, 0.46, 0.04);
+        hornBase.rotation.z = -side * 0.58;
+        hornBase.rotation.x = 0.22;
+        this.head.add(hornBase);
       }
+      // Subtle crimson Qi glow around boss head
+      const bossGlow = new THREE.PointLight(0xff2b1c, 12, 10, 1.8);
+      bossGlow.position.set(0, 0.25, 0.25);
+      this.head.add(bossGlow);
     }
 
     // Hair cap + traditional Murim topknot + flowing ribbon
