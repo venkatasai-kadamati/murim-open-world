@@ -271,6 +271,24 @@ export class CharacterRig {
       this.torso.add(pauldronGroup);
     }
 
+    // Milestone 9: Sculpted 3,968-tri layered dark-fantasy fur & silk warrior shoulder mantle bridging neck to pauldrons
+    if (assets?.models.heroMantleFur) {
+      const furMat = new THREE.MeshStandardMaterial({
+        color: isBoss ? 0x1c1415 : p.id === 'lin_xuan' ? 0x2a313a : p.id === 'su_ling' ? 0x3b1e24 : 0x26211d,
+        map: assets.pbr.bark.map,
+        normalMap: assets.pbr.bark.normalMap,
+        normalScale: new THREE.Vector2(1.15, 1.15),
+        roughness: 0.92,
+        metalness: 0.04,
+      });
+      const mantle = new THREE.Mesh(assets.models.heroMantleFur, furMat);
+      mantle.position.set(0, 0.56, -0.01);
+      mantle.scale.set(p.shoulderScale * 1.02, 1.0, 1.02);
+      mantle.castShadow = true;
+      mantle.receiveShadow = true;
+      this.torso.add(mantle);
+    }
+
     // Neck & Head
     this.head.position.y = 0.6;
     this.torso.add(this.head);
@@ -284,6 +302,14 @@ export class CharacterRig {
     skull.position.y = 0.18;
     skull.castShadow = true;
     this.head.add(skull);
+
+    // Milestone 9: Sculpted organic swept martial hair & high topknot bun (jifa)
+    if (!isBoss && assets?.models.heroHair) {
+      const hairSculpt = new THREE.Mesh(assets.models.heroHair, hairMat);
+      hairSculpt.position.set(0, 0.18, 0);
+      hairSculpt.castShadow = true;
+      this.head.add(hairSculpt);
+    }
 
     // Glowing crimson eyes for Iron-Fang Patriarch (non-boss characters use painted warrior_face_diff.jpg!)
     if (isBoss) {

@@ -88,8 +88,8 @@ export function createWorldFoliage(scene: THREE.Scene): WorldFoliageHandle {
     return false;
   }
 
-  // ===== 1. High-Poly Sculpted Gnarled Huangshan Mountain Pines (3,288 tris GLB + 1K Scanned Bark PBR) =====
-  const pineCount = 320;
+  // ===== 1. High-Poly Sculpted Gnarled Huangshan Mountain Pines & Autumn Maples (780 Instanced GLBs + 1K Scanned Bark PBR) =====
+  const pineCount = 780;
   const trunkGeo = assets?.models.gnarledPineTrunk ?? new THREE.CylinderGeometry(0.18, 0.44, 7.6, 7);
   if (!assets?.models.gnarledPineTrunk) trunkGeo.translate(0, 3.8, 0);
   const trunkMat = new THREE.MeshStandardMaterial({
@@ -140,7 +140,7 @@ export function createWorldFoliage(scene: THREE.Scene): WorldFoliageHandle {
   pineCanopies.receiveShadow = true;
 
   let pIdx = 0;
-  for (let attempts = 0; attempts < 5500 && pIdx < pineCount; attempts++) {
+  for (let attempts = 0; attempts < 11000 && pIdx < pineCount; attempts++) {
     const x = (rand() * 2 - 1) * (WORLD_HALF - 70);
     const z = (rand() * 2 - 1) * (WORLD_HALF - 70);
     if (isInsidePlaza(x, z)) continue;
@@ -148,9 +148,9 @@ export function createWorldFoliage(scene: THREE.Scene): WorldFoliageHandle {
     if (Math.hypot(x + 215, z - 215) < 125) continue;
 
     const y = getTerrainHeight(x, z);
-    if (y < 4.0 || y > 118) continue;
+    if (y < 2.6 || y > 118) continue;
     const n = getTerrainNormal(x, z);
-    if (n.ny < 0.7) continue;
+    if (n.ny < 0.68) continue;
 
     const s = 0.8 + rand() * 0.95;
     dummy.position.set(x, y - 0.35, z);

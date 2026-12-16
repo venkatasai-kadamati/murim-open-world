@@ -40,6 +40,8 @@ export interface GameAssetLibrary {
     heroGauntlet: THREE.BufferGeometry | null;
     heroBootGreave: THREE.BufferGeometry | null;
     heroBeltBuckle: THREE.BufferGeometry | null;
+    heroMantleFur: THREE.BufferGeometry | null;
+    heroHair: THREE.BufferGeometry | null;
     douliWoven: THREE.BufferGeometry | null;
     pagodaRoofOrnate: THREE.BufferGeometry | null;
     xiangluCenser: THREE.BufferGeometry | null;
@@ -209,6 +211,8 @@ export async function preloadGameAssets(renderer: THREE.WebGLRenderer): Promise<
     heroGauntlet,
     heroBootGreave,
     heroBeltBuckle,
+    heroMantleFur,
+    heroHair,
     douliWoven,
     pagodaRoofOrnate,
     xiangluCenser,
@@ -248,6 +252,8 @@ export async function preloadGameAssets(renderer: THREE.WebGLRenderer): Promise<
     loadFirstGeo(gltfLoader, '/assets/models/hero_gauntlet_arm.glb'),
     loadFirstGeo(gltfLoader, '/assets/models/hero_boot_greave.glb'),
     loadFirstGeo(gltfLoader, '/assets/models/hero_belt_buckle.glb'),
+    loadFirstGeo(gltfLoader, '/assets/models/hero_mantle_fur.glb'),
+    loadFirstGeo(gltfLoader, '/assets/models/hero_hair_sculpt.glb'),
     loadFirstGeo(gltfLoader, '/assets/models/douli_woven_sculpt.glb'),
     loadFirstGeo(gltfLoader, '/assets/models/pagoda_roof_ornate.glb'),
     loadFirstGeo(gltfLoader, '/assets/models/xianglu_censer.glb'),
@@ -293,6 +299,8 @@ export async function preloadGameAssets(renderer: THREE.WebGLRenderer): Promise<
       heroGauntlet,
       heroBootGreave,
       heroBeltBuckle,
+      heroMantleFur,
+      heroHair,
       douliWoven,
       pagodaRoofOrnate,
       xiangluCenser,

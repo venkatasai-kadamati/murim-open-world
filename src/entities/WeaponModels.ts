@@ -45,10 +45,11 @@ const ironwoodMat = new THREE.MeshStandardMaterial({
 });
 
 const qiGlowMat = new THREE.MeshStandardMaterial({
-  color: 0xffe49a,
-  emissive: new THREE.Color(0xf4b63f),
-  emissiveIntensity: 1.9,
-  roughness: 0.25,
+  color: 0xffe08a,
+  emissive: new THREE.Color(0xe6a12e),
+  emissiveIntensity: 0.95,
+  roughness: 0.22,
+  metalness: 0.55,
 });
 
 export function buildWeaponVisual(id: WeaponId): WeaponVisualSet {
@@ -60,12 +61,38 @@ export function buildWeaponVisual(id: WeaponId): WeaponVisualSet {
 
   if (id === 'sword') {
     if (assets?.models.weaponJian) {
-      const mesh = new THREE.Mesh(assets.models.weaponJian, steelMat);
+      const bladeMat = new THREE.MeshStandardMaterial({
+        color: 0xc2ccd6,
+        map: assets.pbr.metal.map,
+        normalMap: assets.pbr.metal.normalMap,
+        normalScale: new THREE.Vector2(0.45, 0.45),
+        metalness: 0.94,
+        roughness: 0.16,
+      });
+      const mesh = new THREE.Mesh(assets.models.weaponJian, bladeMat);
       mesh.scale.setScalar(1.22);
       mesh.castShadow = true;
       rightHand.add(mesh);
-      const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.24, 6), crimsonMat);
-      tassel.position.y = -0.32;
+
+      // Gilded bronze winged-lotus crossguard, dark silk wrapped hilt & glowing Qi fuller inlay
+      const hiltWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.27, 10), gripMat);
+      hiltWrap.position.y = -0.02;
+      rightHand.add(hiltWrap);
+
+      const guardCore = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.062, 0.088), bronzeMat);
+      guardCore.position.y = 0.14;
+      rightHand.add(guardCore);
+
+      const pommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.052, 0), bronzeMat);
+      pommel.position.y = -0.18;
+      rightHand.add(pommel);
+
+      const qiFuller = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.88, 0.022), qiGlowMat);
+      qiFuller.position.y = 0.66;
+      rightHand.add(qiFuller);
+
+      const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.26, 6), crimsonMat);
+      tassel.position.y = -0.34;
       tassel.rotation.x = Math.PI;
       rightHand.add(tassel);
       tipOffset.set(0, 1.48, 0);
@@ -114,12 +141,26 @@ export function buildWeaponVisual(id: WeaponId): WeaponVisualSet {
     baseOffset.set(0, 0.22, 0);
   } else if (id === 'spear') {
     if (assets?.models.weaponSpear) {
-      const mesh = new THREE.Mesh(assets.models.weaponSpear, steelMat);
+      const spearMat = new THREE.MeshStandardMaterial({
+        color: 0xc8d2dc,
+        map: assets.pbr.metal.map,
+        normalMap: assets.pbr.metal.normalMap,
+        metalness: 0.92,
+        roughness: 0.18,
+      });
+      const mesh = new THREE.Mesh(assets.models.weaponSpear, spearMat);
       mesh.scale.setScalar(1.18);
       mesh.castShadow = true;
       rightHand.add(mesh);
-      const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.26, 8), crimsonMat);
-      tassel.position.y = 1.45;
+      // Dark ironwood shaft wrap + gilded bronze dragon-throat collar + crimson plume
+      const shaftWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.034, 1.78, 8), ironwoodMat);
+      shaftWrap.position.y = 0.42;
+      rightHand.add(shaftWrap);
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.044, 0.14, 10), bronzeMat);
+      collar.position.y = 1.56;
+      rightHand.add(collar);
+      const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.28, 8), crimsonMat);
+      tassel.position.y = 1.44;
       rightHand.add(tassel);
       tipOffset.set(0, 2.22, 0);
       baseOffset.set(0, 1.32, 0);
@@ -154,10 +195,30 @@ export function buildWeaponVisual(id: WeaponId): WeaponVisualSet {
     baseOffset.set(0, 1.35, 0);
   } else if (id === 'staff') {
     if (assets?.models.weaponStaff) {
-      const mesh = new THREE.Mesh(assets.models.weaponStaff, bronzeMat);
+      const staffMat = new THREE.MeshStandardMaterial({
+        color: 0x6b4528,
+        map: assets.pbr.wood.map,
+        normalMap: assets.pbr.wood.normalMap,
+        roughness: 0.58,
+        metalness: 0.18,
+      });
+      const mesh = new THREE.Mesh(assets.models.weaponStaff, staffMat);
       mesh.scale.setScalar(1.12);
       mesh.castShadow = true;
       rightHand.add(mesh);
+      // Gilded bronze dragon end-caps + hanging golden martial rings
+      for (const ry of [-0.68, 0.22, 1.24]) {
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.12, 10), bronzeMat);
+        band.position.y = ry;
+        rightHand.add(band);
+      }
+      for (let r = 0; r < 3; r++) {
+        const ang = (r / 3) * Math.PI * 2;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.064, 0.013, 6, 14), bronzeMat);
+        ring.position.set(Math.cos(ang) * 0.056, 1.28, Math.sin(ang) * 0.056);
+        ring.rotation.y = ang;
+        rightHand.add(ring);
+      }
       tipOffset.set(0, 1.48, 0);
       baseOffset.set(0, -0.78, 0);
       return { rightHand, leftHand, tipOffset, baseOffset };
@@ -193,13 +254,26 @@ export function buildWeaponVisual(id: WeaponId): WeaponVisualSet {
     baseOffset.set(0, -0.78, 0);
   } else if (id === 'dual_sabers') {
     if (assets?.models.weaponDao) {
+      const daoMat = new THREE.MeshStandardMaterial({
+        color: 0xc5cfd9,
+        map: assets.pbr.metal.map,
+        normalMap: assets.pbr.metal.normalMap,
+        metalness: 0.94,
+        roughness: 0.16,
+      });
       for (const target of [rightHand, leftHand]) {
-        const mesh = new THREE.Mesh(assets.models.weaponDao, steelMat);
+        const mesh = new THREE.Mesh(assets.models.weaponDao, daoMat);
         mesh.scale.setScalar(1.16);
         mesh.castShadow = true;
         target.add(mesh);
-        const cord = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.18, 6), crimsonMat);
-        cord.position.y = -0.22;
+        const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.033, 0.24, 8), gripMat);
+        hilt.position.y = -0.02;
+        target.add(hilt);
+        const guard = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.028, 12), bronzeMat);
+        guard.position.y = 0.11;
+        target.add(guard);
+        const cord = new THREE.Mesh(new THREE.ConeGeometry(0.038, 0.2, 6), crimsonMat);
+        cord.position.y = -0.24;
         cord.rotation.x = Math.PI;
         target.add(cord);
       }

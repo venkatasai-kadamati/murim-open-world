@@ -205,7 +205,19 @@ export function createWorldEnvironment(
         float slopeAmt = smoothstep(0.16, 0.44, 1.0 - clamp(vWorldNormalSplat.y, 0.0, 1.0));
         vec2 cliffUV = (vWorldPosSplat.xz + vWorldPosSplat.y * 0.85) * 0.042;
         vec3 cliffCol = texture2D(uCliffMap, cliffUV).rgb;
-        diffuseColor.rgb = mix(diffuseColor.rgb, cliffCol * 1.18, slopeAmt * 0.92);`
+        diffuseColor.rgb = mix(diffuseColor.rgb, cliffCol * 1.18, slopeAmt * 0.92);
+        // Damp mossy dark riverbanks near water level
+        float bankWet = 1.0 - smoothstep(-0.2, 2.4, vWorldPosSplat.y);
+        diffuseColor.rgb *= mix(1.0, 0.62, bankWet * 0.85);`
+      )
+      .replace(
+        '#include <dithering_fragment>',
+        `// Chinese Shanshui height-based atmospheric aerial perspective on distant mountain ridges
+        float distCam = length(cameraPosition - vWorldPosSplat);
+        float heightMist = exp(-max(0.0, vWorldPosSplat.y - 6.0) * 0.032) * smoothstep(75.0, 340.0, distCam);
+        vec3 shanshuiMist = mix(vec3(0.46, 0.50, 0.52), vec3(0.76, 0.64, 0.48), clamp(vWorldPosSplat.y / 65.0, 0.0, 1.0));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, shanshuiMist, clamp(heightMist * 0.62, 0.0, 0.68));
+        #include <dithering_fragment>`
       );
   };
 
