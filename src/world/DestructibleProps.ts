@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getTerrainHeight } from './TerrainHeight';
+import { getLoadedAssets } from '../assets/AssetLibrary';
 
 export interface DestructibleProp {
   mesh: THREE.Mesh;
@@ -26,7 +27,8 @@ export class DestructiblePropsManager {
   constructor(scene: THREE.Scene) {
     this.scene = scene;
 
-    // Sculpted terracotta wine jar (Jiuweng) via LatheGeometry
+    const assets = getLoadedAssets();
+    // Sculpted glazed stoneware wine jar (Jiuweng) via LatheGeometry with PBR ceramic texture
     const jarGeo = new THREE.LatheGeometry(
       [
         new THREE.Vector2(0.0, 0.0),
@@ -36,18 +38,25 @@ export class DestructiblePropsManager {
         new THREE.Vector2(0.18, 0.72),
         new THREE.Vector2(0.22, 0.78),
       ],
-      14
+      18
     );
     const jarMat = new THREE.MeshStandardMaterial({
-      color: 0x7a422b,
-      roughness: 0.62,
-      metalness: 0.08,
+      color: 0x6a3c28,
+      map: assets?.pbr.plaster.map ?? null,
+      normalMap: assets?.pbr.plaster.normalMap ?? null,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughness: 0.36,
+      metalness: 0.14,
     });
     const crateGeo = new THREE.BoxGeometry(0.76, 0.72, 0.76);
     const crateMat = new THREE.MeshStandardMaterial({
-      color: 0x583a22,
-      roughness: 0.82,
-      metalness: 0.06,
+      color: 0x8a6b4e,
+      map: assets?.pbr.wood.map ?? null,
+      normalMap: assets?.pbr.wood.normalMap ?? null,
+      normalScale: new THREE.Vector2(1.0, 1.0),
+      roughnessMap: assets?.pbr.wood.roughnessMap ?? null,
+      roughness: 0.84,
+      metalness: 0.08,
     });
 
     const placements: { x: number; z: number; kind: 'jar' | 'crate'; yOverride?: number }[] = [
