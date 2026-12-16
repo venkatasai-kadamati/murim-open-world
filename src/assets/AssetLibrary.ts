@@ -1,0 +1,214 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
+
+export interface ScannedPBRSet {
+  map: THREE.Texture;
+  normalMap: THREE.Texture;
+  roughnessMap: THREE.Texture;
+}
+
+export interface GameAssetLibrary {
+  hdriEnvMap: THREE.Texture | null;
+  hdriBgMap: THREE.Texture | null;
+  pbr: {
+    cliff: ScannedPBRSet;
+    roof: ScannedPBRSet;
+    stone: ScannedPBRSet;
+    ground: ScannedPBRSet;
+    plaster: ScannedPBRSet;
+    wood: ScannedPBRSet;
+    bark: ScannedPBRSet;
+    metal: ScannedPBRSet;
+  };
+  models: {
+    heroHead: THREE.BufferGeometry | null;
+    heroTorso: THREE.BufferGeometry | null;
+    heroSkirt: THREE.BufferGeometry | null;
+    bossDemonHelm: THREE.BufferGeometry | null;
+    shishiGuardian: THREE.BufferGeometry | null;
+    gnarledPineTrunk: THREE.BufferGeometry | null;
+    boulderGeo: THREE.BufferGeometry | null;
+    boulderMat: THREE.Material | null;
+  };
+}
+
+let cachedAssets: GameAssetLibrary | null = null;
+
+export function getLoadedAssets(): GameAssetLibrary | null {
+  return cachedAssets;
+}
+
+function loadTex(
+  loader: THREE.TextureLoader,
+  url: string,
+  srgb: boolean,
+  aniso: number,
+  repeat = 1
+): Promise<THREE.Texture> {
+  return new Promise((resolve) => {
+    loader.load(
+      url,
+      (t) => {
+        t.wrapS = THREE.RepeatWrapping;
+        t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(repeat, repeat);
+        t.anisotropy = aniso;
+        if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+        resolve(t);
+      },
+      undefined,
+      () => {
+        // Fallback 1x1 texture if offline
+        const c = document.createElement('canvas');
+        c.width = c.height = 4;
+        const ctx = c.getContext('2d')!;
+        ctx.fillStyle = srgb ? '#666666' : '#8080ff';
+        ctx.fillRect(0, 0, 4, 4);
+        const fb = new THREE.CanvasTexture(c);
+        fb.wrapS = fb.wrapT = THREE.RepeatWrapping;
+        resolve(fb);
+      }
+    );
+  });
+}
+
+async function loadPBRSet(
+  loader: THREE.TextureLoader,
+  slot: string,
+  aniso: number,
+  repeat = 1
+): Promise<ScannedPBRSet> {
+  const [map, normalMap, roughnessMap] = await Promise.all([
+    loadTex(loader, `/assets/textures/${slot}_diff.jpg`, true, aniso, repeat),
+    loadTex(loader, `/assets/textures/${slot}_nor_gl.jpg`, false, aniso, repeat),
+    loadTex(loader, `/assets/textures/${slot}_rough.jpg`, false, aniso, repeat),
+  ]);
+  return { map, normalMap, roughnessMap };
+}
+
+function loadFirstGeo(gltfLoader: GLTFLoader, url: string): Promise<THREE.BufferGeometry | null> {
+  return new Promise((resolve) => {
+    gltfLoader.load(
+      url,
+      (gltf) => {
+        let found: THREE.BufferGeometry | null = null;
+        gltf.scene.traverse((obj) => {
+          if (!found && (obj as THREE.Mesh).isMesh) {
+            const mesh = obj as THREE.Mesh;
+            found = mesh.geometry.clone();
+            found.computeVertexNormals();
+          }
+        });
+        resolve(found);
+      },
+      undefined,
+      () => resolve(null)
+    );
+  });
+}
+
+function loadBoulderMesh(
+  gltfLoader: GLTFLoader,
+  url: string
+): Promise<{ geo: THREE.BufferGeometry | null; mat: THREE.Material | null }> {
+  return new Promise((resolve) => {
+    gltfLoader.load(
+      url,
+      (gltf) => {
+        let geo: THREE.BufferGeometry | null = null;
+        let mat: THREE.Material | null = null;
+        gltf.scene.traverse((obj) => {
+          if (!geo && (obj as THREE.Mesh).isMesh) {
+            const mesh = obj as THREE.Mesh;
+            geo = mesh.geometry.clone();
+            mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+          }
+        });
+        resolve({ geo, mat });
+      },
+      undefined,
+      () => resolve({ geo: null, mat: null })
+    );
+  });
+}
+
+function loadHDRI(renderer: THREE.WebGLRenderer, url: string): Promise<{ env: THREE.Texture | null; bg: THREE.Texture | null }> {
+  return new Promise((resolve) => {
+    const rgbe = new RGBELoader();
+    rgbe.load(
+      url,
+      (hdrTex) => {
+        hdrTex.mapping = THREE.EquirectangularReflectionMapping;
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        pmrem.compileEquirectangularShader();
+        const envRT = pmrem.fromEquirectangular(hdrTex);
+        pmrem.dispose();
+        resolve({ env: envRT.texture, bg: hdrTex });
+      },
+      undefined,
+      () => resolve({ env: null, bg: null })
+    );
+  });
+}
+
+export async function preloadGameAssets(renderer: THREE.WebGLRenderer): Promise<GameAssetLibrary> {
+  if (cachedAssets) return cachedAssets;
+
+  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const texLoader = new THREE.TextureLoader();
+  const gltfLoader = new GLTFLoader();
+
+  const [
+    hdri,
+    cliff,
+    roof,
+    stone,
+    ground,
+    plaster,
+    wood,
+    bark,
+    metal,
+    heroHead,
+    heroTorso,
+    heroSkirt,
+    bossDemonHelm,
+    shishiGuardian,
+    gnarledPineTrunk,
+    boulder,
+  ] = await Promise.all([
+    loadHDRI(renderer, '/assets/hdri/qwantani_dusk_2_puresky_1k.hdr'),
+    loadPBRSet(texLoader, 'cliff', aniso, 2),
+    loadPBRSet(texLoader, 'roof', aniso, 4),
+    loadPBRSet(texLoader, 'stone', aniso, 3),
+    loadPBRSet(texLoader, 'ground', aniso, 80),
+    loadPBRSet(texLoader, 'plaster', aniso, 2),
+    loadPBRSet(texLoader, 'wood', aniso, 2),
+    loadPBRSet(texLoader, 'bark', aniso, 2),
+    loadPBRSet(texLoader, 'metal', aniso, 2),
+    loadFirstGeo(gltfLoader, '/assets/models/hero_head_sculpt.glb'),
+    loadFirstGeo(gltfLoader, '/assets/models/hero_torso_cuirass.glb'),
+    loadFirstGeo(gltfLoader, '/assets/models/hero_skirt_pleated.glb'),
+    loadFirstGeo(gltfLoader, '/assets/models/boss_demon_helm.glb'),
+    loadFirstGeo(gltfLoader, '/assets/models/shishi_guardian.glb'),
+    loadFirstGeo(gltfLoader, '/assets/models/gnarled_pine_trunk.glb'),
+    loadBoulderMesh(gltfLoader, '/assets/models/boulder_01/boulder_01.gltf'),
+  ]);
+
+  cachedAssets = {
+    hdriEnvMap: hdri.env,
+    hdriBgMap: hdri.bg,
+    pbr: { cliff, roof, stone, ground, plaster, wood, bark, metal },
+    models: {
+      heroHead,
+      heroTorso,
+      heroSkirt,
+      bossDemonHelm,
+      shishiGuardian,
+      gnarledPineTrunk,
+      boulderGeo: boulder.geo,
+      boulderMat: boulder.mat,
+    },
+  };
+  return cachedAssets;
+}

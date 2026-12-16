@@ -9,6 +9,7 @@ import {
   getRiverWidth,
 } from './TerrainHeight';
 import { getTextureLibrary } from '../textures/ProceduralTextures';
+import { getLoadedAssets } from '../assets/AssetLibrary';
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -75,6 +76,7 @@ export interface WorldFoliageHandle {
 export function createWorldFoliage(scene: THREE.Scene): WorldFoliageHandle {
   const rand = mulberry32(20261216);
   const tex = getTextureLibrary();
+  const assets = getLoadedAssets();
   const dummy = new THREE.Object3D();
   const colorVar = new THREE.Color();
 
@@ -86,15 +88,17 @@ export function createWorldFoliage(scene: THREE.Scene): WorldFoliageHandle {
     return false;
   }
 
-  // ===== 1. Huangshan-Style Gnarled Mountain Pines (Layered Alpha-Tested Pine Bough Cards!) =====
-  const pineCount = 480;
-  const trunkGeo = new THREE.CylinderGeometry(0.18, 0.44, 7.6, 7);
-  trunkGeo.translate(0, 3.8, 0);
+  // ===== 1. High-Poly Sculpted Gnarled Huangshan Mountain Pines (3,288 tris GLB + 1K Scanned Bark PBR) =====
+  const pineCount = 320;
+  const trunkGeo = assets?.models.gnarledPineTrunk ?? new THREE.CylinderGeometry(0.18, 0.44, 7.6, 7);
+  if (!assets?.models.gnarledPineTrunk) trunkGeo.translate(0, 3.8, 0);
   const trunkMat = new THREE.MeshStandardMaterial({
-    map: tex.darkWood.map,
-    normalMap: tex.darkWood.normalMap,
-    roughness: 0.92,
-    color: 0x544234,
+    map: assets?.pbr.bark.map ?? tex.darkWood.map,
+    normalMap: assets?.pbr.bark.normalMap ?? tex.darkWood.normalMap,
+    normalScale: new THREE.Vector2(1.15, 1.15),
+    roughnessMap: assets?.pbr.bark.roughnessMap ?? null,
+    roughness: 0.94,
+    color: 0x85715c,
   });
 
   // Build organic layered horizontal + tilted pine bough canopy out of 7 crossed foliage cards
@@ -293,16 +297,18 @@ export function createWorldFoliage(scene: THREE.Scene): WorldFoliageHandle {
   willowTrunks.count = willowCanopies.count = wIdx;
   scene.add(willowTrunks, willowCanopies);
 
-  // ===== 4. Mossy Cliff & River Boulders (Instanced) =====
-  const rockCount = 380;
-  const rockGeo = new THREE.DodecahedronGeometry(1.6, 1);
-  const rockMat = new THREE.MeshStandardMaterial({
-    map: tex.cliffRock.map,
-    normalMap: tex.cliffRock.normalMap,
-    roughnessMap: tex.cliffRock.roughnessMap,
-    roughness: 0.9,
-    metalness: 0.05,
-  });
+  // ===== 4. Real CC0 Photogrammetry Scanned Mossy Cliff & River Boulders (Instanced) =====
+  const rockCount = 240;
+  const rockGeo = assets?.models.boulderGeo ?? new THREE.DodecahedronGeometry(1.6, 1);
+  const rockMat =
+    assets?.models.boulderMat ??
+    new THREE.MeshStandardMaterial({
+      map: assets?.pbr.cliff.map ?? tex.cliffRock.map,
+      normalMap: assets?.pbr.cliff.normalMap ?? tex.cliffRock.normalMap,
+      roughnessMap: assets?.pbr.cliff.roughnessMap ?? tex.cliffRock.roughnessMap,
+      roughness: 0.9,
+      metalness: 0.05,
+    });
   const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
   rocks.castShadow = true;
   rocks.receiveShadow = true;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getTextureLibrary } from '../textures/ProceduralTextures';
 
 interface SparkBurst {
   points: THREE.Points;
@@ -171,7 +172,8 @@ export class CombatVFX {
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     const mat = new THREE.PointsMaterial({
       color: colorHex,
-      size: 0.22,
+      map: getTextureLibrary().fireSprite,
+      size: 0.36,
       transparent: true,
       opacity: 1,
       blending: THREE.AdditiveBlending,

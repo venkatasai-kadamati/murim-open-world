@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 import {
@@ -95,35 +97,86 @@ export class MurimGame {
   private tmpTip = new THREE.Vector3();
   private tmpBase = new THREE.Vector3();
 
-  constructor() {
+  constructor(existingRenderer?: THREE.WebGLRenderer) {
     this.canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 
-    this.renderer = new THREE.WebGLRenderer({
-      canvas: this.canvas,
-      antialias: true,
-      powerPreference: 'high-performance',
-    });
+    this.renderer =
+      existingRenderer ??
+      new THREE.WebGLRenderer({
+        canvas: this.canvas,
+        antialias: true,
+        powerPreference: 'high-performance',
+      });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.04;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.2, 1600);
+    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.45, 1150);
 
-    // Post-processing: RenderPass + Subtle Atmospheric Bloom + ACES Output
+    // Post-processing: RenderPass + Ground-Truth Ambient Occlusion (GTAO) + Bloom + Filmic Wukong Grading + Output
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
+
+    const gtaoPass = new GTAOPass(this.scene, this.camera, window.innerWidth, window.innerHeight);
+    gtaoPass.output = GTAOPass.OUTPUT.Default;
+    gtaoPass.updateGtaoMaterial({
+      radius: 0.52,
+      distanceExponent: 2.0,
+      thickness: 2.2,
+      scale: 1.0,
+      samples: 8,
+      distanceFallOff: 0.9,
+    });
+    gtaoPass.blendIntensity = 0.56;
+    this.composer.addPass(gtaoPass);
+
     const bloom = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.34, // subtle cinematic glow on sunlight, lanterns & Qi
-      0.55,
-      0.84
+      0.28, // subtle cinematic glow on sunlight, lanterns & Qi
+      0.52,
+      0.86
     );
     this.composer.addPass(bloom);
+
+    // Custom Black Myth: Wukong cinematic filmic split-tone + micro-contrast + optical vignette
+    const filmicGradeShader = {
+      uniforms: {
+        tDiffuse: { value: null },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D tDiffuse;
+        varying vec2 vUv;
+        void main() {
+          vec4 texel = texture2D(tDiffuse, vUv);
+          vec3 col = texel.rgb;
+          // Filmic S-curve contrast boost
+          col = mix(col, col * col * (3.0 - 2.0 * clamp(col, 0.0, 1.0)), 0.16);
+          // Split-tone chiaroscuro: cool obsidian-jade shadows, warm amber-gold highlights
+          float luma = dot(col, vec3(0.299, 0.587, 0.114));
+          vec3 shadowTint = vec3(0.91, 0.96, 1.05);
+          vec3 highlightTint = vec3(1.06, 1.01, 0.93);
+          col *= mix(shadowTint, highlightTint, smoothstep(0.15, 0.82, luma));
+          // Subtle optical vignette
+          vec2 d = (vUv - 0.5) * vec2(1.15, 1.0);
+          float vig = 1.0 - smoothstep(0.46, 1.08, length(d)) * 0.28;
+          col *= vig;
+          gl_FragColor = vec4(col, texel.a);
+        }
+      `,
+    };
+    this.composer.addPass(new ShaderPass(filmicGradeShader));
     this.composer.addPass(new OutputPass());
 
     // Build Open World
@@ -765,11 +818,12 @@ export class MurimGame {
       startGame: (charId: CharacterId = 'lin_xuan', weaponId: WeaponId = 'sword') => {
         this.startGame(charId, weaponId);
       },
-      teleport: (x: number, z: number, yaw = 0, camYaw = 2.6, camPitch = 0.22) => {
+      teleport: (x: number, z: number, yaw = 0, camYaw = 2.6, camPitch = 0.22, dist = 6.2) => {
         this.playerPos.set(x, getWalkableHeight(x, z), z);
         this.playerYaw = yaw;
         this.camYaw = camYaw;
         this.camPitch = camPitch;
+        this.camDist = dist;
         this.playerRig.root.position.copy(this.playerPos);
         this.playerRig.root.rotation.y = yaw;
         const horiz = Math.cos(this.camPitch) * this.camDist;

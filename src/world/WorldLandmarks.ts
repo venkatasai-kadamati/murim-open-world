@@ -6,6 +6,7 @@ import {
   getRiverCenterX,
 } from './TerrainHeight';
 import { getTextureLibrary } from '../textures/ProceduralTextures';
+import { getLoadedAssets } from '../assets/AssetLibrary';
 import { Interactable } from '../types';
 
 export interface WorldLandmarksHandle {
@@ -15,72 +16,90 @@ export interface WorldLandmarksHandle {
 
 export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
   const tex = getTextureLibrary();
+  const assets = getLoadedAssets();
   const interactables: Interactable[] = [];
   const animatedBanners: THREE.Mesh[] = [];
   const animatedFlames: { mesh: THREE.Mesh; light?: THREE.PointLight; baseY: number; phase: number }[] = [];
   const bobbingBoats: { group: THREE.Group; baseY: number; phase: number }[] = [];
 
-  // Shared PBR Architectural Materials
+  // Real CC0 Photogrammetry 1K PBR Architectural Materials!
   const stoneMat = new THREE.MeshStandardMaterial({
-    map: tex.stoneBrick.map,
-    normalMap: tex.stoneBrick.normalMap,
-    roughnessMap: tex.stoneBrick.roughnessMap,
-    roughness: 0.85,
+    map: assets?.pbr.stone.map ?? tex.stoneBrick.map,
+    normalMap: assets?.pbr.stone.normalMap ?? tex.stoneBrick.normalMap,
+    normalScale: new THREE.Vector2(1.1, 1.1),
+    roughnessMap: assets?.pbr.stone.roughnessMap ?? tex.stoneBrick.roughnessMap,
+    roughness: 0.88,
     metalness: 0.05,
   });
 
   const darkStoneMat = new THREE.MeshStandardMaterial({
-    map: tex.cliffRock.map,
-    normalMap: tex.cliffRock.normalMap,
-    roughnessMap: tex.cliffRock.roughnessMap,
+    map: assets?.pbr.cliff.map ?? tex.cliffRock.map,
+    normalMap: assets?.pbr.cliff.normalMap ?? tex.cliffRock.normalMap,
+    normalScale: new THREE.Vector2(1.1, 1.1),
+    roughnessMap: assets?.pbr.cliff.roughnessMap ?? tex.cliffRock.roughnessMap,
     color: 0x625a56,
     roughness: 0.88,
     metalness: 0.08,
   });
 
   const woodMat = new THREE.MeshStandardMaterial({
-    map: tex.darkWood.map,
-    normalMap: tex.darkWood.normalMap,
-    roughnessMap: tex.darkWood.roughnessMap,
-    roughness: 0.78,
+    map: assets?.pbr.wood.map ?? tex.darkWood.map,
+    normalMap: assets?.pbr.wood.normalMap ?? tex.darkWood.normalMap,
+    normalScale: new THREE.Vector2(0.95, 0.95),
+    roughnessMap: assets?.pbr.wood.roughnessMap ?? tex.darkWood.roughnessMap,
+    roughness: 0.76,
     metalness: 0.04,
   });
 
   const lacquerMat = new THREE.MeshStandardMaterial({
     map: tex.redLacquer.map,
-    normalMap: tex.redLacquer.normalMap,
+    normalMap: assets?.pbr.wood.normalMap ?? tex.redLacquer.normalMap,
     roughnessMap: tex.redLacquer.roughnessMap,
     roughness: 0.42,
-    metalness: 0.08,
+    metalness: 0.1,
   });
 
+  const plasterDiff = (assets?.pbr.plaster.map ?? tex.plasterWall.map).clone();
+  plasterDiff.needsUpdate = true;
+  plasterDiff.repeat.set(4, 3);
+  const plasterNorm = (assets?.pbr.plaster.normalMap ?? tex.plasterWall.normalMap).clone();
+  plasterNorm.needsUpdate = true;
+  plasterNorm.repeat.set(4, 3);
   const plasterMat = new THREE.MeshStandardMaterial({
-    map: tex.plasterWall.map,
-    normalMap: tex.plasterWall.normalMap,
-    roughnessMap: tex.plasterWall.roughnessMap,
-    roughness: 0.9,
+    map: plasterDiff,
+    normalMap: plasterNorm,
+    normalScale: new THREE.Vector2(1.55, 1.55),
+    roughnessMap: assets?.pbr.plaster.roughnessMap ?? tex.plasterWall.roughnessMap,
+    color: 0x867a69,
+    roughness: 0.92,
   });
 
   const roofMat = new THREE.MeshStandardMaterial({
-    map: tex.slateRoof.map,
-    normalMap: tex.slateRoof.normalMap,
-    roughnessMap: tex.slateRoof.roughnessMap,
-    roughness: 0.62,
+    map: assets?.pbr.roof.map ?? tex.slateRoof.map,
+    normalMap: assets?.pbr.roof.normalMap ?? tex.slateRoof.normalMap,
+    normalScale: new THREE.Vector2(1.2, 1.2),
+    roughnessMap: assets?.pbr.roof.roughnessMap ?? tex.slateRoof.roughnessMap,
+    color: 0x6d6a68,
+    roughness: 0.64,
     metalness: 0.14,
   });
 
   const goldRoofMat = new THREE.MeshStandardMaterial({
-    map: tex.slateRoof.map,
-    normalMap: tex.slateRoof.normalMap,
+    map: assets?.pbr.roof.map ?? tex.slateRoof.map,
+    normalMap: assets?.pbr.roof.normalMap ?? tex.slateRoof.normalMap,
+    normalScale: new THREE.Vector2(1.1, 1.1),
     color: 0xd4a44a,
     roughness: 0.36,
     metalness: 0.58,
   });
 
   const bronzeMat = new THREE.MeshStandardMaterial({
-    color: 0x8d6c3e,
+    map: assets?.pbr.metal.map ?? null,
+    normalMap: assets?.pbr.metal.normalMap ?? null,
+    roughnessMap: assets?.pbr.metal.roughnessMap ?? null,
+    color: 0x9b7a48,
     roughness: 0.38,
-    metalness: 0.78,
+    metalness: 0.82,
   });
 
   const lanternMat = new THREE.MeshStandardMaterial({
@@ -203,6 +222,22 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
         wall.castShadow = true;
         wall.receiveShadow = true;
         g.add(wall);
+
+        // Authentic Chinese dark-timber structural framing (mujia) wainscot rail + vertical studs on ground floor
+        if (s === 0) {
+          const wainscot = new THREE.Mesh(
+            new THREE.BoxGeometry(w - 0.36, 0.22, d - 0.36),
+            woodMat
+          );
+          wainscot.position.y = baseY + 1.35;
+          g.add(wainscot);
+          const lintel = new THREE.Mesh(
+            new THREE.BoxGeometry(w - 0.34, 0.28, d - 0.34),
+            woodMat
+          );
+          lintel.position.y = baseY + floorH - 0.22;
+          g.add(lintel);
+        }
 
         // Dark timber door frame on front
         if (s === 0) {
@@ -388,46 +423,22 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
     scene.add(g);
   }
 
-  // ===== Helper: Carved Stone Guardian Lion Statue (Shishi) =====
+  // ===== Helper: High-Poly Sculpted Stone Guardian Lion Statue (Shishi GLB, 8,576 tris) =====
   function buildGuardianStatue(x: number, z: number, yaw = 0, yOverride?: number): void {
     const g = new THREE.Group();
     const y = yOverride ?? getTerrainHeight(x, z);
     g.position.set(x, y, z);
     g.rotation.y = yaw;
 
-    // Tiered carved plinth
-    const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.15, 1.8), stoneMat);
-    plinth.position.y = 0.57;
-    plinth.castShadow = true;
-    plinth.receiveShadow = true;
-    g.add(plinth);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.22, 1.96), darkStoneMat);
-    cap.position.y = 1.2;
-    g.add(cap);
-
-    // Seated guardian lion body, chest mane & roaring head
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, 1.05, 10), stoneMat);
-    body.position.set(0, 1.75, -0.08);
-    body.rotation.x = 0.25;
-    body.castShadow = true;
-    g.add(body);
-
-    const mane = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5, 1), darkStoneMat);
-    mane.position.set(0, 2.38, 0.12);
-    mane.scale.set(1.05, 0.95, 0.95);
-    mane.castShadow = true;
-    g.add(mane);
-
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.48, 0.58), stoneMat);
-    head.position.set(0, 2.42, 0.34);
-    head.castShadow = true;
-    g.add(head);
-
-    for (const side of [-1, 1]) {
-      const paw = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.72, 8), stoneMat);
-      paw.position.set(side * 0.34, 1.66, 0.42);
-      paw.castShadow = true;
-      g.add(paw);
+    if (assets?.models.shishiGuardian) {
+      const statue = new THREE.Mesh(assets.models.shishiGuardian, stoneMat);
+      statue.castShadow = true;
+      statue.receiveShadow = true;
+      g.add(statue);
+    } else {
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.15, 1.8), stoneMat);
+      plinth.position.y = 0.57;
+      g.add(plinth);
     }
     scene.add(g);
   }

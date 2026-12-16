@@ -10,6 +10,7 @@ import {
   fbm2D,
 } from './TerrainHeight';
 import { getTextureLibrary } from '../textures/ProceduralTextures';
+import { getLoadedAssets } from '../assets/AssetLibrary';
 
 export type TimePreset = 'golden' | 'mist' | 'dusk';
 
@@ -146,31 +147,34 @@ export function createWorldEnvironment(
   terrainGeo.computeVertexNormals();
 
   // Multi-scale procedural PBR detail map + smooth normal & roughness maps
-  const terrainMap = tex.groundDetail.map.clone();
-  terrainMap.needsUpdate = true;
-  terrainMap.repeat.set(96, 96);
-  const terrainNormal = tex.groundDetail.normalMap.clone();
-  terrainNormal.needsUpdate = true;
-  terrainNormal.repeat.set(96, 96);
-  const terrainRough = tex.groundDetail.roughnessMap.clone();
-  terrainRough.needsUpdate = true;
-  terrainRough.repeat.set(96, 96);
+  const assets = getLoadedAssets();
 
-  const cliffSplatMap = tex.cliffRock.map.clone();
+  // Real CC0 Photogrammetry 1K PBR ground + craggy karst cliff rock splatting!
+  const terrainMap = (assets ? assets.pbr.ground.map : tex.groundDetail.map).clone();
+  terrainMap.needsUpdate = true;
+  terrainMap.repeat.set(78, 78);
+  const terrainNormal = (assets ? assets.pbr.ground.normalMap : tex.groundDetail.normalMap).clone();
+  terrainNormal.needsUpdate = true;
+  terrainNormal.repeat.set(78, 78);
+  const terrainRough = (assets ? assets.pbr.ground.roughnessMap : tex.groundDetail.roughnessMap).clone();
+  terrainRough.needsUpdate = true;
+  terrainRough.repeat.set(78, 78);
+
+  const cliffSplatMap = (assets ? assets.pbr.cliff.map : tex.cliffRock.map).clone();
   cliffSplatMap.needsUpdate = true;
-  cliffSplatMap.repeat.set(42, 42);
+  cliffSplatMap.repeat.set(36, 36);
 
   const terrainMat = new THREE.MeshStandardMaterial({
     map: terrainMap,
     vertexColors: true,
     normalMap: terrainNormal,
-    normalScale: new THREE.Vector2(0.85, 0.85),
+    normalScale: new THREE.Vector2(1.15, 1.15),
     roughnessMap: terrainRough,
-    roughness: 0.94,
+    roughness: 0.92,
     metalness: 0.04,
   });
 
-  // Custom GLSL slope-based multi-texture terrain splatting (blends craggy cliff rock on steep karst slopes)
+  // Custom GLSL slope-based multi-texture terrain splatting (blends real photogrammetry cliff rock onto steep karst slopes)
   terrainMat.onBeforeCompile = (shader) => {
     shader.uniforms.uCliffMap = { value: cliffSplatMap };
     shader.vertexShader = shader.vertexShader
@@ -197,10 +201,10 @@ export function createWorldEnvironment(
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
-        float slopeAmt = smoothstep(0.24, 0.56, 1.0 - clamp(vWorldNormalSplat.y, 0.0, 1.0));
-        vec2 cliffUV = (vWorldPosSplat.xz + vWorldPosSplat.y * 0.65) * 0.032;
+        float slopeAmt = smoothstep(0.16, 0.44, 1.0 - clamp(vWorldNormalSplat.y, 0.0, 1.0));
+        vec2 cliffUV = (vWorldPosSplat.xz + vWorldPosSplat.y * 0.85) * 0.042;
         vec3 cliffCol = texture2D(uCliffMap, cliffUV).rgb;
-        diffuseColor.rgb = mix(diffuseColor.rgb, cliffCol * 0.92, slopeAmt * 0.82);`
+        diffuseColor.rgb = mix(diffuseColor.rgb, cliffCol * 1.18, slopeAmt * 0.92);`
       );
   };
 
@@ -484,10 +488,19 @@ export function createWorldEnvironment(
       waterUniforms.uFogDensity.value = scene.fog.density;
     }
 
-    if (envRT) envRT.dispose();
-    envRT = pmremGenerator.fromScene(skyOnlyScene, 0.04);
-    scene.environment = envRT.texture;
-    scene.environmentIntensity = 0.62;
+    if (assets?.hdriEnvMap && assets?.hdriBgMap) {
+      sky.visible = false;
+      scene.environment = assets.hdriEnvMap;
+      scene.background = assets.hdriBgMap;
+      scene.environmentIntensity = preset === 'dusk' ? 0.72 : preset === 'mist' ? 0.92 : 0.88;
+      scene.backgroundIntensity = preset === 'dusk' ? 0.78 : preset === 'mist' ? 1.05 : 0.95;
+    } else {
+      sky.visible = true;
+      if (envRT) envRT.dispose();
+      envRT = pmremGenerator.fromScene(skyOnlyScene, 0.04);
+      scene.environment = envRT.texture;
+      scene.environmentIntensity = 0.62;
+    }
   }
 
   setTimePreset('golden');

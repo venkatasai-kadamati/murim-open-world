@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CharacterPreset, WeaponId } from '../types';
 import { buildWeaponVisual, WeaponVisualSet } from './WeaponModels';
 import { getTextureLibrary } from '../textures/ProceduralTextures';
+import { getLoadedAssets } from '../assets/AssetLibrary';
 
 export interface AnimState {
   speed: number; // 0..1 normalized run speed
@@ -71,15 +72,20 @@ export class CharacterRig {
       roughness: 0.8,
       metalness: 0.05,
     });
+    const assets = getLoadedAssets();
     const trimMat = new THREE.MeshStandardMaterial({
       color: p.trimColor,
+      map: assets?.pbr.metal.map ?? null,
+      normalMap: assets?.pbr.metal.normalMap ?? null,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: assets?.pbr.metal.roughnessMap ?? null,
       roughness: 0.34,
-      metalness: 0.76,
+      metalness: 0.84,
     });
     const skinMat = new THREE.MeshStandardMaterial({
       color: p.skinColor,
-      roughness: 0.65,
-      metalness: 0.02,
+      roughness: 0.62,
+      metalness: 0.03,
     });
     const hairMat = new THREE.MeshStandardMaterial({
       color: p.hairColor,
@@ -143,32 +149,43 @@ export class CharacterRig {
     this.torso.position.y = 0.12;
     this.hips.add(this.torso);
 
-    // Sculpted anatomical LatheGeometry martial torso (broad shoulders -> tapered waist -> flared hip skirt)
-    const torsoPts = [
-      new THREE.Vector2(0.24, 0.0),
-      new THREE.Vector2(0.195, 0.1),
-      new THREE.Vector2(0.215 * p.shoulderScale, 0.28),
-      new THREE.Vector2(0.265 * p.shoulderScale, 0.48),
-      new THREE.Vector2(0.19 * p.shoulderScale, 0.56),
-      new THREE.Vector2(0.09, 0.58),
-    ];
-    const chestGeo = new THREE.LatheGeometry(torsoPts, 16);
+    // Sculpted high-poly anatomical martial torso GLB (pleated jiaoling cloth + bronze heart-mirror)
+    const chestGeo =
+      assets?.models.heroTorso ??
+      new THREE.LatheGeometry(
+        [
+          new THREE.Vector2(0.24, 0.0),
+          new THREE.Vector2(0.195, 0.1),
+          new THREE.Vector2(0.215 * p.shoulderScale, 0.28),
+          new THREE.Vector2(0.265 * p.shoulderScale, 0.48),
+          new THREE.Vector2(0.19 * p.shoulderScale, 0.56),
+          new THREE.Vector2(0.09, 0.58),
+        ],
+        16
+      );
     const chest = new THREE.Mesh(chestGeo, primaryMat);
-    chest.scale.set(1.1, 1.0, 0.78);
+    chest.scale.set(p.shoulderScale, 1.0, isBoss ? 1.08 : 0.96);
     chest.castShadow = true;
+    chest.receiveShadow = true;
     this.torso.add(chest);
 
-    // Sculpted flared hanfu lower robe skirt (LatheGeometry with natural drape)
-    const skirtPts = [
-      new THREE.Vector2(0.32, -0.68),
-      new THREE.Vector2(0.28, -0.42),
-      new THREE.Vector2(0.24, -0.16),
-      new THREE.Vector2(0.21, 0.02),
-    ];
-    const skirtGeo = new THREE.LatheGeometry(skirtPts, 14, -Math.PI * 0.65, Math.PI * 1.3);
+    // Sculpted high-poly pleated flowing hanfu robe skirt GLB
+    const skirtGeo =
+      assets?.models.heroSkirt ??
+      new THREE.LatheGeometry(
+        [
+          new THREE.Vector2(0.32, -0.68),
+          new THREE.Vector2(0.28, -0.42),
+          new THREE.Vector2(0.24, -0.16),
+          new THREE.Vector2(0.21, 0.02),
+        ],
+        14,
+        -Math.PI * 0.65,
+        Math.PI * 1.3
+      );
     const skirt = new THREE.Mesh(skirtGeo, primaryMat);
-    skirt.rotation.y = Math.PI;
     skirt.castShadow = true;
+    skirt.receiveShadow = true;
     this.hips.add(skirt);
 
     // Crossed martial robe lapel (jiaoling) + gold collar trim
@@ -220,67 +237,61 @@ export class CharacterRig {
     neck.position.y = 0.04;
     this.head.add(neck);
 
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), skinMat);
-    skull.scale.set(0.92, 1.08, 0.96);
+    const skullGeo = assets?.models.heroHead ?? new THREE.SphereGeometry(0.145, 14, 12);
+    const skull = new THREE.Mesh(skullGeo, skinMat);
     skull.position.y = 0.18;
     skull.castShadow = true;
     this.head.add(skull);
-
-    // Subtle sculpted nose bridge & facial features (glowing crimson eyes for Iron-Fang Patriarch)
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.055, 5), skinMat);
-    nose.position.set(0, 0.17, 0.142);
-    nose.rotation.x = Math.PI * 0.42;
-    this.head.add(nose);
 
     const eyeMat = isBoss
       ? new THREE.MeshBasicMaterial({ color: 0xff2614 })
       : new THREE.MeshStandardMaterial({ color: 0x161412, roughness: 0.3 });
     for (const side of [-1, 1]) {
       const eye = new THREE.Mesh(
-        new THREE.BoxGeometry(isBoss ? 0.044 : 0.032, isBoss ? 0.022 : 0.015, 0.025),
+        new THREE.BoxGeometry(isBoss ? 0.048 : 0.032, isBoss ? 0.024 : 0.015, 0.025),
         eyeMat
       );
-      eye.position.set(side * 0.05, 0.2, 0.13);
+      eye.position.set(side * 0.05, 0.2, 0.14);
       this.head.add(eye);
       const brow = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.012, 0.025), hairMat);
-      brow.position.set(side * 0.05, 0.228, 0.13);
+      brow.position.set(side * 0.05, 0.228, 0.142);
       brow.rotation.z = side * (isBoss ? -0.28 : -0.08);
       this.head.add(brow);
     }
 
-    // Iron-Fang Patriarch towering horned obsidian war helm + crimson glowing crown
+    // Iron-Fang Patriarch high-poly sculpted Fangxiangshi demon war helm GLB with spirally-ridged sweeping horns & iron tusks
     if (isBoss) {
       const helmMat = new THREE.MeshStandardMaterial({
-        color: 0x141012,
-        roughness: 0.32,
-        metalness: 0.78,
+        color: 0x261c1e,
+        map: assets?.pbr.metal.map ?? null,
+        normalMap: assets?.pbr.metal.normalMap ?? null,
+        normalScale: new THREE.Vector2(0.8, 0.8),
+        roughnessMap: assets?.pbr.metal.roughnessMap ?? null,
+        roughness: 0.34,
+        metalness: 0.86,
       });
-      const helm = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.175, 0.18, 12), helmMat);
-      helm.position.set(0, 0.28, 0);
-      this.head.add(helm);
-      const crest = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.28, 6), trimMat);
-      crest.position.set(0, 0.44, 0.06);
-      this.head.add(crest);
-      for (const side of [-1, 1]) {
-        // Dramatic sweeping bull-demon horns
-        const hornBase = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.46, 8), trimMat);
-        hornBase.position.set(side * 0.22, 0.46, 0.04);
-        hornBase.rotation.z = -side * 0.58;
-        hornBase.rotation.x = 0.22;
-        this.head.add(hornBase);
+      if (assets?.models.bossDemonHelm) {
+        const demonHelm = new THREE.Mesh(assets.models.bossDemonHelm, helmMat);
+        demonHelm.position.set(0, 0.22, 0);
+        demonHelm.castShadow = true;
+        this.head.add(demonHelm);
+      } else {
+        const helm = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.175, 0.18, 12), helmMat);
+        helm.position.set(0, 0.28, 0);
+        this.head.add(helm);
       }
       // Subtle crimson Qi glow around boss head
-      const bossGlow = new THREE.PointLight(0xff2b1c, 12, 10, 1.8);
-      bossGlow.position.set(0, 0.25, 0.25);
+      const bossGlow = new THREE.PointLight(0xff2b1c, 14, 12, 1.8);
+      bossGlow.position.set(0, 0.25, 0.28);
       this.head.add(bossGlow);
     }
 
-    // Hair cap + traditional Murim topknot + flowing ribbon
+    // Hair cap + traditional Murim topknot + flowing ribbon (raised slightly to frame sculpted brow cleanly)
     const hairCap = new THREE.Mesh(
-      new THREE.SphereGeometry(0.154, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62),
+      new THREE.SphereGeometry(0.156, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
       hairMat
     );
-    hairCap.position.y = 0.19;
+    hairCap.position.set(0, 0.215, -0.008);
     this.head.add(hairCap);
 
     const topknot = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.11, 8), hairMat);
