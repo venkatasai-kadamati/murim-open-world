@@ -349,8 +349,8 @@ export class MurimGame {
       this.playerPos.y + 1.54,
       this.playerPos.z + Math.cos(camAngle) * 2.68
     );
-    // Asymmetric rule-of-thirds portrait framing above the character select card
-    this.camera.lookAt(this.playerPos.x + 0.18, this.playerPos.y + 0.88, this.playerPos.z);
+    // Asymmetric right-third rule-of-thirds portrait framing so hero face & topknot sit cleanly beside the title text
+    this.camera.lookAt(this.playerPos.x - 0.58, this.playerPos.y + 0.94, this.playerPos.z);
   }
 
   private updateGameplay(dt: number): void {
