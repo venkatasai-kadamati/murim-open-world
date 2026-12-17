@@ -521,10 +521,21 @@ export class CharacterRig {
         knee.add(shin);
       }
 
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.23), bootMat);
-      foot.position.set(0, -0.43, 0.05);
-      foot.castShadow = true;
-      knee.add(foot);
+      // Tapered curved martial leather boot + stitched sole (replaces boxy foot cube)
+      const bootBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.11, 6, 10), bootMat);
+      bootBody.rotation.x = Math.PI / 2;
+      bootBody.scale.set(1.05, 1.0, 0.78);
+      bootBody.position.set(0, -0.435, 0.055);
+      bootBody.castShadow = true;
+      knee.add(bootBody);
+
+      const sole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.058, 0.062, 0.022, 10),
+        new THREE.MeshStandardMaterial({ color: 0x161414, roughness: 0.95 })
+      );
+      sole.scale.set(0.95, 1, 1.85);
+      sole.position.set(0, -0.47, 0.052);
+      knee.add(sole);
     };
 
     buildLeg(-1, this.leftHip, this.leftKnee);

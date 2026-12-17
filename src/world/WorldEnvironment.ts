@@ -498,6 +498,7 @@ export function createWorldEnvironment(
       scene.fog = new THREE.FogExp2(0x6d7d86, 0.0024);
       mistMat.opacity = 0.68;
       rainLines.visible = true;
+      terrainMat.roughness = 0.56;
     } else {
       // Crimson Dusk
       elevation = 6.5;
@@ -514,7 +515,10 @@ export function createWorldEnvironment(
       scene.fog = new THREE.FogExp2(0x6b4f45, 0.00175);
       mistMat.opacity = 0.34;
     }
-    if (preset !== 'rain') rainLines.visible = false;
+    if (preset !== 'rain') {
+      rainLines.visible = false;
+      terrainMat.roughness = 0.9;
+    }
 
     const phi = THREE.MathUtils.degToRad(90 - elevation);
     const theta = THREE.MathUtils.degToRad(azimuth);
