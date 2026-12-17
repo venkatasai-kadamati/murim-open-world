@@ -112,9 +112,9 @@ export class CharacterRig {
       metalness: 0.03,
     });
     const hairMat = new THREE.MeshStandardMaterial({
-      color: p.hairColor,
-      roughness: 0.55,
-      metalness: 0.12,
+      color: 0x101014,
+      roughness: 0.82,
+      metalness: 0.04,
     });
     const bootMat = new THREE.MeshStandardMaterial({
       color: 0x1a1816,
@@ -199,12 +199,16 @@ export class CharacterRig {
     this.cloakPanel.receiveShadow = true;
     this.hips.add(this.cloakPanel);
 
-    this.sashLeft = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.58, 0.03), secondaryMat);
-    this.sashLeft.position.set(-0.18, -0.3, 0.15);
+    const sashGeo = new THREE.PlaneGeometry(0.068, 0.52);
+    sashGeo.translate(0, -0.26, 0);
+    this.sashLeft = new THREE.Mesh(sashGeo, capeMat);
+    this.sashLeft.position.set(-0.11, -0.02, 0.175);
+    this.sashLeft.rotation.z = -0.08;
     this.hips.add(this.sashLeft);
 
-    this.sashRight = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.58, 0.03), secondaryMat);
-    this.sashRight.position.set(0.18, -0.3, 0.15);
+    this.sashRight = new THREE.Mesh(sashGeo, capeMat);
+    this.sashRight.position.set(0.11, -0.02, 0.175);
+    this.sashRight.rotation.z = 0.08;
     this.hips.add(this.sashRight);
 
     // Torso
@@ -571,6 +575,7 @@ export class CharacterRig {
 
     // Reset base transforms
     this.hips.position.y = 0.96 + Math.abs(stride) * 0.045 + breathe * 0.5;
+    this.hips.rotation.z = 0;
     this.torso.rotation.set(0, 0, 0);
     this.head.rotation.set(0, 0, 0);
 
@@ -594,6 +599,8 @@ export class CharacterRig {
       this.leftKnee.rotation.x = Math.max(0, -stride * 0.85);
       this.rightKnee.rotation.x = Math.max(0, stride * 0.85);
       this.torso.rotation.x = state.speed * (state.sprinting ? 0.26 : 0.12);
+      this.torso.rotation.y = -stride * 0.14;
+      this.hips.rotation.z = stride * 0.04;
     }
 
     // Dynamic heavy-silk cloth drape & martial breathing secondary motion (never tilts out like a stiff plank)

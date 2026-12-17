@@ -266,16 +266,27 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
             g.add(step);
           }
 
-          // Front warm candlelit paper-lattice windows (no flat yellow washout)
+          // Front warm candlelit paper-lattice windows + carved dark-timber frame
           const win = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 1.35, 0.12), windowLatticeMat);
           win.position.set(0, baseY + 2.35, d * 0.5 - 0.2);
           g.add(win);
+          const winFrame = new THREE.Mesh(new THREE.BoxGeometry(w * 0.64, 1.48, 0.08), woodMat);
+          winFrame.position.set(0, baseY + 2.35, d * 0.5 - 0.24);
+          g.add(winFrame);
 
-          // Side-wall warm carved chuangling latticework windows
+          // Side-wall warm carved chuangling latticework windows + Ming/Tang timber wall pilasters (zhuzi)
           for (const side of [-1, 1]) {
             const swin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.25, d * 0.52), windowLatticeMat);
             swin.position.set(side * (w * 0.5 - 0.2), baseY + 2.35, 0);
             g.add(swin);
+            const swinFrame = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.38, d * 0.55), woodMat);
+            swinFrame.position.set(side * (w * 0.5 - 0.23), baseY + 2.35, 0);
+            g.add(swinFrame);
+            for (const pz of [-d * 0.34, 0, d * 0.34]) {
+              const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.18, floorH - 0.1, 0.18), woodMat);
+              pilaster.position.set(side * (w * 0.5 - 0.2), baseY + floorH * 0.5, pz);
+              g.add(pilaster);
+            }
           }
         } else {
           // Upper-story wrap-around carved vermilion temple balcony balustrade (langgan)
