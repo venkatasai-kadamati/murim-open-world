@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
@@ -102,6 +103,11 @@ function loadTex(
   });
 }
 
+const ASSET_BASE = import.meta.env.BASE_URL;
+function assetUrl(relPath: string): string {
+  return `${ASSET_BASE}${relPath.replace(/^\/+/, '')}`;
+}
+
 async function loadPBRSet(
   loader: THREE.TextureLoader,
   slot: string,
@@ -109,9 +115,9 @@ async function loadPBRSet(
   repeat = 1
 ): Promise<ScannedPBRSet> {
   const [map, normalMap, roughnessMap] = await Promise.all([
-    loadTex(loader, `/assets/textures/${slot}_diff.jpg`, true, aniso, repeat),
-    loadTex(loader, `/assets/textures/${slot}_nor_gl.jpg`, false, aniso, repeat),
-    loadTex(loader, `/assets/textures/${slot}_rough.jpg`, false, aniso, repeat),
+    loadTex(loader, assetUrl(`assets/textures/${slot}_diff.jpg`), true, aniso, repeat),
+    loadTex(loader, assetUrl(`assets/textures/${slot}_nor_gl.jpg`), false, aniso, repeat),
+    loadTex(loader, assetUrl(`assets/textures/${slot}_rough.jpg`), false, aniso, repeat),
   ]);
   return { map, normalMap, roughnessMap };
 }
@@ -235,7 +241,7 @@ export async function preloadGameAssets(renderer: THREE.WebGLRenderer): Promise<
     gnarledPineTrunk,
     boulder,
   ] = await Promise.all([
-    loadHDRI(renderer, '/assets/hdri/qwantani_dusk_2_puresky_1k.hdr'),
+    loadHDRI(renderer, assetUrl('assets/hdri/qwantani_dusk_2_puresky_1k.hdr')),
     loadPBRSet(texLoader, 'cliff', aniso, 2),
     loadPBRSet(texLoader, 'roof', aniso, 4),
     loadPBRSet(texLoader, 'stone', aniso, 3),
@@ -245,41 +251,41 @@ export async function preloadGameAssets(renderer: THREE.WebGLRenderer): Promise<
     loadPBRSet(texLoader, 'bark', aniso, 2),
     loadPBRSet(texLoader, 'metal', aniso, 2),
     loadPBRSet(texLoader, 'shanwenjia', aniso, 2),
-    loadTex(texLoader, '/assets/textures/brocade_diff.jpg', true, aniso, 2),
-    loadTex(texLoader, '/assets/textures/brocade_nor_gl.jpg', false, aniso, 2),
-    loadTex(texLoader, '/assets/textures/warrior_face_diff.jpg', true, aniso, 1),
-    loadTex(texLoader, '/assets/textures/warrior_face_linxuan_diff.jpg', true, aniso, 1),
-    loadTex(texLoader, '/assets/textures/warrior_face_suling_diff.jpg', true, aniso, 1),
-    loadTex(texLoader, '/assets/textures/warrior_face_nor_gl.jpg', false, aniso, 1),
-    loadTex(texLoader, '/assets/textures/banner_azure.jpg', true, aniso, 1),
-    loadTex(texLoader, '/assets/textures/banner_crimson.jpg', true, aniso, 1),
-    loadTex(texLoader, '/assets/textures/banner_gold.jpg', true, aniso, 1),
-    loadTex(texLoader, '/assets/textures/window_lattice_diff.jpg', true, aniso, 1),
-    loadTex(texLoader, '/assets/textures/plaque_calligraphy_diff.jpg', true, aniso, 1),
-    loadFirstGeo(gltfLoader, '/assets/models/hero_head_sculpt.glb'),
-    loadFirstGeo(gltfLoader, '/assets/models/hero_torso_cuirass.glb'),
-    loadFirstGeo(gltfLoader, '/assets/models/hero_skirt_pleated.glb'),
-    loadFirstGeo(gltfLoader, '/assets/models/hero_cape_flowing.glb'),
-    loadFirstGeo(gltfLoader, '/assets/models/hero_pauldron_sculpt.glb'),
-    loadFirstGeo(gltfLoader, '/assets/models/hero_gauntlet_arm.glb'),
-    loadFirstGeo(gltfLoader, '/assets/models/hero_boot_greave.glb'),
-    loadFirstGeo(gltfLoader, '/assets/models/hero_belt_buckle.glb'),
-    loadFirstGeo(gltfLoader, '/assets/models/hero_mantle_fur.glb'),
-    loadFirstGeo(gltfLoader, '/assets/models/hero_hair_sculpt.glb'),
-    loadFirstGeo(gltfLoader, '/assets/models/hero_sleeve_upper.glb'),
-    loadFirstGeo(gltfLoader, '/assets/models/hero_hand_sculpt.glb'),
-    loadFirstGeo(gltfLoader, '/assets/models/hero_tasset_plates.glb'),
-    loadFirstGeo(gltfLoader, '/assets/models/douli_woven_sculpt.glb'),
-    loadFirstGeo(gltfLoader, '/assets/models/pagoda_roof_ornate.glb'),
-    loadFirstGeo(gltfLoader, '/assets/models/xianglu_censer.glb'),
-    loadFirstGeo(gltfLoader, '/assets/models/weapon_jian_sculpt.glb'),
-    loadFirstGeo(gltfLoader, '/assets/models/weapon_dao_sculpt.glb'),
-    loadFirstGeo(gltfLoader, '/assets/models/weapon_spear_sculpt.glb'),
-    loadFirstGeo(gltfLoader, '/assets/models/weapon_staff_sculpt.glb'),
-    loadFirstGeo(gltfLoader, '/assets/models/boss_demon_helm.glb'),
-    loadFirstGeo(gltfLoader, '/assets/models/shishi_guardian.glb'),
-    loadFirstGeo(gltfLoader, '/assets/models/gnarled_pine_trunk.glb'),
-    loadBoulderMesh(gltfLoader, '/assets/models/boulder_01/boulder_01.gltf'),
+    loadTex(texLoader, assetUrl('assets/textures/brocade_diff.jpg'), true, aniso, 2),
+    loadTex(texLoader, assetUrl('assets/textures/brocade_nor_gl.jpg'), false, aniso, 2),
+    loadTex(texLoader, assetUrl('assets/textures/warrior_face_diff.jpg'), true, aniso, 1),
+    loadTex(texLoader, assetUrl('assets/textures/warrior_face_linxuan_diff.jpg'), true, aniso, 1),
+    loadTex(texLoader, assetUrl('assets/textures/warrior_face_suling_diff.jpg'), true, aniso, 1),
+    loadTex(texLoader, assetUrl('assets/textures/warrior_face_nor_gl.jpg'), false, aniso, 1),
+    loadTex(texLoader, assetUrl('assets/textures/banner_azure.jpg'), true, aniso, 1),
+    loadTex(texLoader, assetUrl('assets/textures/banner_crimson.jpg'), true, aniso, 1),
+    loadTex(texLoader, assetUrl('assets/textures/banner_gold.jpg'), true, aniso, 1),
+    loadTex(texLoader, assetUrl('assets/textures/window_lattice_diff.jpg'), true, aniso, 1),
+    loadTex(texLoader, assetUrl('assets/textures/plaque_calligraphy_diff.jpg'), true, aniso, 1),
+    loadFirstGeo(gltfLoader, assetUrl('assets/models/hero_head_sculpt.glb')),
+    loadFirstGeo(gltfLoader, assetUrl('assets/models/hero_torso_cuirass.glb')),
+    loadFirstGeo(gltfLoader, assetUrl('assets/models/hero_skirt_pleated.glb')),
+    loadFirstGeo(gltfLoader, assetUrl('assets/models/hero_cape_flowing.glb')),
+    loadFirstGeo(gltfLoader, assetUrl('assets/models/hero_pauldron_sculpt.glb')),
+    loadFirstGeo(gltfLoader, assetUrl('assets/models/hero_gauntlet_arm.glb')),
+    loadFirstGeo(gltfLoader, assetUrl('assets/models/hero_boot_greave.glb')),
+    loadFirstGeo(gltfLoader, assetUrl('assets/models/hero_belt_buckle.glb')),
+    loadFirstGeo(gltfLoader, assetUrl('assets/models/hero_mantle_fur.glb')),
+    loadFirstGeo(gltfLoader, assetUrl('assets/models/hero_hair_sculpt.glb')),
+    loadFirstGeo(gltfLoader, assetUrl('assets/models/hero_sleeve_upper.glb')),
+    loadFirstGeo(gltfLoader, assetUrl('assets/models/hero_hand_sculpt.glb')),
+    loadFirstGeo(gltfLoader, assetUrl('assets/models/hero_tasset_plates.glb')),
+    loadFirstGeo(gltfLoader, assetUrl('assets/models/douli_woven_sculpt.glb')),
+    loadFirstGeo(gltfLoader, assetUrl('assets/models/pagoda_roof_ornate.glb')),
+    loadFirstGeo(gltfLoader, assetUrl('assets/models/xianglu_censer.glb')),
+    loadFirstGeo(gltfLoader, assetUrl('assets/models/weapon_jian_sculpt.glb')),
+    loadFirstGeo(gltfLoader, assetUrl('assets/models/weapon_dao_sculpt.glb')),
+    loadFirstGeo(gltfLoader, assetUrl('assets/models/weapon_spear_sculpt.glb')),
+    loadFirstGeo(gltfLoader, assetUrl('assets/models/weapon_staff_sculpt.glb')),
+    loadFirstGeo(gltfLoader, assetUrl('assets/models/boss_demon_helm.glb')),
+    loadFirstGeo(gltfLoader, assetUrl('assets/models/shishi_guardian.glb')),
+    loadFirstGeo(gltfLoader, assetUrl('assets/models/gnarled_pine_trunk.glb')),
+    loadBoulderMesh(gltfLoader, assetUrl('assets/models/boulder_01/boulder_01.gltf')),
   ]);
 
   cachedAssets = {

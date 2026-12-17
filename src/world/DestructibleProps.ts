@@ -130,6 +130,17 @@ export class DestructiblePropsManager {
     }
   }
 
+  public reset(): void {
+    for (const p of this.props) {
+      p.broken = false;
+      p.mesh.visible = true;
+    }
+    for (const s of this.shards) {
+      this.scene.remove(s.mesh);
+    }
+    this.shards.length = 0;
+  }
+
   public update(dt: number): void {
     for (let i = this.shards.length - 1; i >= 0; i--) {
       const s = this.shards[i];

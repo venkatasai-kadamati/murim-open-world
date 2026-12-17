@@ -261,8 +261,30 @@ export class MurimGame {
     }
   }
 
+  private resetPlayerCombatState(): void {
+    this.attackType = 'none';
+    this.attackTimer = 0;
+    this.attackHitDone = false;
+    this.comboStep = 0;
+    this.comboResetTimer = 0;
+    this.dodgeTimer = 0;
+    this.dodgeCooldown = 0;
+    this.deflectWindowTimer = 0;
+    this.hitRecoil = 0;
+    this.lockTarget = null;
+    this.activeDialogue = null;
+    this.vfx.clearTrail();
+    this.hud.hideDialogue();
+  }
+
   private startGame(charId: CharacterId, weaponId: WeaponId): void {
     this.sound.unlock();
+    this.resetPlayerCombatState();
+    this.enemyManager.reset();
+    this.destructibles.reset();
+    this.playerPos.set(-12, getWalkableHeight(-12, 24), 24);
+    this.playerVel.set(0, 0, 0);
+    this.playerYaw = 0.45;
     this.applyCharacterPreset(charId);
     this.equipWeapon(weaponId, false);
     this.maxHp = this.preset.maxHp;
@@ -277,6 +299,7 @@ export class MurimGame {
   }
 
   private returnToTitle(): void {
+    this.resetPlayerCombatState();
     this.mode = 'title';
     this.input.active = false;
     document.exitPointerLock?.();
@@ -284,6 +307,7 @@ export class MurimGame {
   }
 
   private respawnPlayer(): void {
+    this.resetPlayerCombatState();
     this.playerPos.set(-12, getWalkableHeight(-12, 24), 24);
     this.playerVel.set(0, 0, 0);
     this.hp = this.maxHp;
@@ -291,7 +315,7 @@ export class MurimGame {
     this.qi = 100;
     this.mode = 'playing';
     this.input.active = true;
-    this.lockTarget = null;
+    this.hud.showHud(this.preset, this.activeWeapon);
     this.hud.showCallout('QI RESTORED AT QINGHE SHRINE');
   }
 

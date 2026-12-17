@@ -134,21 +134,37 @@ export interface EnemyHitEvent {
 
 export class EnemyManager {
   public enemies: EnemyUnit[] = [];
-  private elderRig: CharacterRig;
   private scene: THREE.Scene;
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
-
-    // Place peaceful Elder Shen in Qinghe River Town courtyard
-    this.elderRig = new CharacterRig(SECT_PRESETS.elder, 1.0);
-    this.elderRig.equipWeapon('staff');
-    const ey = getWalkableHeight(-18, 34);
-    this.elderRig.root.position.set(-18, ey, 34);
-    this.elderRig.root.rotation.y = 0.6;
-    scene.add(this.elderRig.root);
-
     this.spawnWorldEnemies();
+  }
+
+  public reset(): void {
+    for (const e of this.enemies) {
+      const preset = e.isBoss ? SECT_PRESETS.boss : SECT_PRESETS[e.sect];
+      e.pos.copy(e.homePos);
+      e.hp = e.maxHp;
+      e.posture = 0;
+      e.state = 'idle';
+      e.stateTimer = 0;
+      e.attackCooldown = 0.6 + Math.random() * 0.6;
+      e.hitThisSwing = false;
+      e.hitRecoil = 0;
+      e.attackRange = e.isBoss ? 4.4 : 2.9;
+      e.moveSpeed = preset.moveSpeed;
+      e.damage = e.isBoss ? 26 : 14;
+      e.rig.root.visible = true;
+      e.rig.root.position.copy(e.homePos);
+      e.rig.root.rotation.set(0, e.yaw, 0);
+      if (e.hpBarBg) e.hpBarBg.visible = false;
+      if (e.hpBarFill) {
+        e.hpBarFill.visible = false;
+        e.hpBarFill.scale.x = 1;
+      }
+      if (e.windupRing) e.windupRing.visible = false;
+    }
   }
 
   private spawnWorldEnemies(): void {
@@ -336,20 +352,6 @@ export class EnemyManager {
     vfx: CombatVFX,
     onHitPlayer: (ev: EnemyHitEvent) => void
   ): void {
-    // Animate Elder Shen subtle idle
-    this.elderRig.updateAnimation(elapsed, {
-      speed: 0,
-      sprinting: false,
-      airborne: false,
-      dodging: false,
-      deflecting: false,
-      attackType: 'none',
-      comboStep: 0,
-      attackProgress: 0,
-      hitRecoil: 0,
-      weapon: 'staff',
-    });
-
     for (const e of this.enemies) {
       e.hitRecoil = Math.max(0, e.hitRecoil - dt * 3.8);
       if (e.attackCooldown > 0) e.attackCooldown -= dt;
