@@ -616,6 +616,60 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
   // Town Welcome Paifang Gate
   buildPaifang(-16, 12, 0.35, 11);
 
+  // Milestone 11: Qinghe River Town weathered mossy cobblestone plaza (qingshiban) + festive overhead lantern ropes
+  const townPlazaMat = stoneMat.clone();
+  const townStoneDiff = (assets?.pbr.stone.map ?? tex.stoneBrick.map).clone();
+  townStoneDiff.repeat.set(9, 9);
+  townStoneDiff.needsUpdate = true;
+  const townStoneNorm = (assets?.pbr.stone.normalMap ?? tex.stoneBrick.normalMap).clone();
+  townStoneNorm.repeat.set(9, 9);
+  townStoneNorm.needsUpdate = true;
+  townPlazaMat.map = townStoneDiff;
+  townPlazaMat.normalMap = townStoneNorm;
+  townPlazaMat.normalScale = new THREE.Vector2(1.05, 1.05);
+  townPlazaMat.color.setHex(0x636058);
+  townPlazaMat.roughness = 0.88;
+  const townPlazaY = getTerrainHeight(-20, 28);
+  const townPlaza = new THREE.Mesh(new THREE.CylinderGeometry(24, 25.5, 0.4, 24), townPlazaMat);
+  townPlaza.position.set(-20, townPlazaY - 0.16, 28);
+  townPlaza.receiveShadow = true;
+  scene.add(townPlaza);
+
+  const lanternRopeMat = new THREE.MeshStandardMaterial({ color: 0x2a1f16, roughness: 0.9 });
+  const redSilkLanternMat = new THREE.MeshStandardMaterial({
+    color: 0xe63b22,
+    emissive: new THREE.Color(0xff521b),
+    emissiveIntensity: 1.9,
+    roughness: 0.4,
+  });
+  const lanternSpans: [THREE.Vector3, THREE.Vector3][] = [
+    [new THREE.Vector3(-28, townPlazaY + 6.4, 26), new THREE.Vector3(-12, townPlazaY + 6.8, 16)],
+    [new THREE.Vector3(-28, townPlazaY + 6.2, 34), new THREE.Vector3(-14, townPlazaY + 6.2, 46)],
+  ];
+  for (const [pA, pB] of lanternSpans) {
+    const segs = 7;
+    for (let i = 0; i < segs; i++) {
+      const t0 = i / segs;
+      const t1 = (i + 1) / segs;
+      const v0 = pA.clone().lerp(pB, t0);
+      const v1 = pA.clone().lerp(pB, t1);
+      v0.y -= Math.sin(t0 * Math.PI) * 1.1;
+      v1.y -= Math.sin(t1 * Math.PI) * 1.1;
+      const mid = v0.clone().add(v1).multiplyScalar(0.5);
+      const segLen = v0.distanceTo(v1);
+      const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, segLen, 4), lanternRopeMat);
+      rope.position.copy(mid);
+      rope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v1.clone().sub(v0).normalize());
+      scene.add(rope);
+      if (i > 0 && i < segs) {
+        const lan = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), redSilkLanternMat);
+        lan.scale.set(1.0, 1.32, 1.0);
+        lan.position.set(v0.x, v0.y - 0.36, v0.z);
+        scene.add(lan);
+      }
+    }
+  }
+
   // Leitai (Raised Stone Martial Arts Arena in Qinghe Courtyard)
   const arenaX = -18;
   const arenaZ = 56;
@@ -841,6 +895,47 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
   fortCourtyard.receiveShadow = true;
   scene.add(fortCourtyard);
 
+  // Milestone 11: Glowing crimson-cinnabar martial ritual seal etched onto the obsidian boss courtyard
+  const sealCanvas = document.createElement('canvas');
+  sealCanvas.width = sealCanvas.height = 512;
+  const sCtx = sealCanvas.getContext('2d')!;
+  sCtx.clearRect(0, 0, 512, 512);
+  sCtx.strokeStyle = 'rgba(220, 48, 28, 0.78)';
+  sCtx.lineWidth = 6;
+  sCtx.beginPath();
+  sCtx.arc(256, 256, 224, 0, Math.PI * 2);
+  sCtx.stroke();
+  sCtx.lineWidth = 3;
+  sCtx.beginPath();
+  sCtx.arc(256, 256, 186, 0, Math.PI * 2);
+  sCtx.stroke();
+  // Octagonal Bagua-inspired martial array lines (original abstract geometric pattern)
+  sCtx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const x1 = 256 + Math.cos(a) * 186;
+    const y1 = 256 + Math.sin(a) * 186;
+    const x2 = 256 + Math.cos(a + Math.PI * 0.75) * 186;
+    const y2 = 256 + Math.sin(a + Math.PI * 0.75) * 186;
+    sCtx.moveTo(x1, y1);
+    sCtx.lineTo(x2, y2);
+  }
+  sCtx.stroke();
+  const sealTex = new THREE.CanvasTexture(sealCanvas);
+  const sealMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(18, 18),
+    new THREE.MeshBasicMaterial({
+      map: sealTex,
+      transparent: true,
+      opacity: 0.62,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  sealMesh.rotation.x = -Math.PI / 2;
+  sealMesh.position.set(259, fortGroundY + 0.08, -220);
+  scene.add(sealMesh);
+
   // Fortress Entrance Gatehouse
   buildPaifang(208, -168, -0.78, 13, darkStoneMat);
 
@@ -906,6 +1001,11 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
   // ===== 5. WHISPERING BAMBOO SEA — ANCIENT RUINED SHRINE (x≈-245, z≈255) =====
   buildPaifang(-234, 244, -0.75, 9, darkStoneMat);
   const steleY = getTerrainHeight(-248, 258);
+  // Mossy stone shrine dais & ancient bronze censer
+  const bambooDais = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 9.4, 0.55, 16), templeFloorMat);
+  bambooDais.position.set(-244, steleY + 0.06, 254);
+  bambooDais.receiveShadow = true;
+  scene.add(bambooDais);
   const stele = new THREE.Mesh(new THREE.BoxGeometry(1.8, 6.2, 0.7), darkStoneMat);
   stele.position.set(-248, steleY + 2.9, 258);
   stele.rotation.y = 0.75;

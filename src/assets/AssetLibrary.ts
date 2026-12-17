@@ -46,6 +46,7 @@ export interface GameAssetLibrary {
     heroHair: THREE.BufferGeometry | null;
     heroSleeveUpper: THREE.BufferGeometry | null;
     heroHand: THREE.BufferGeometry | null;
+    heroTassetPlates: THREE.BufferGeometry | null;
     douliWoven: THREE.BufferGeometry | null;
     pagodaRoofOrnate: THREE.BufferGeometry | null;
     xiangluCenser: THREE.BufferGeometry | null;
@@ -221,6 +222,7 @@ export async function preloadGameAssets(renderer: THREE.WebGLRenderer): Promise<
     heroHair,
     heroSleeveUpper,
     heroHand,
+    heroTassetPlates,
     douliWoven,
     pagodaRoofOrnate,
     xiangluCenser,
@@ -266,6 +268,7 @@ export async function preloadGameAssets(renderer: THREE.WebGLRenderer): Promise<
     loadFirstGeo(gltfLoader, '/assets/models/hero_hair_sculpt.glb'),
     loadFirstGeo(gltfLoader, '/assets/models/hero_sleeve_upper.glb'),
     loadFirstGeo(gltfLoader, '/assets/models/hero_hand_sculpt.glb'),
+    loadFirstGeo(gltfLoader, '/assets/models/hero_tasset_plates.glb'),
     loadFirstGeo(gltfLoader, '/assets/models/douli_woven_sculpt.glb'),
     loadFirstGeo(gltfLoader, '/assets/models/pagoda_roof_ornate.glb'),
     loadFirstGeo(gltfLoader, '/assets/models/xianglu_censer.glb'),
@@ -317,6 +320,7 @@ export async function preloadGameAssets(renderer: THREE.WebGLRenderer): Promise<
       heroHair,
       heroSleeveUpper,
       heroHand,
+      heroTassetPlates,
       douliWoven,
       pagodaRoofOrnate,
       xiangluCenser,

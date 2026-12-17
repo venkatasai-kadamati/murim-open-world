@@ -101,10 +101,10 @@ export class CharacterRig {
     const faceMat = new THREE.MeshStandardMaterial({
       map: faceMap ?? null,
       normalMap: assets?.pbr.warriorFaceNor ?? null,
-      normalScale: new THREE.Vector2(0.75, 0.75),
+      normalScale: new THREE.Vector2(1.05, 1.05),
       color: faceMap ? 0xffffff : p.skinColor,
-      roughness: 0.56,
-      metalness: 0.03,
+      roughness: 0.48,
+      metalness: 0.04,
     });
     const skinMat = new THREE.MeshStandardMaterial({
       color: p.skinColor,
@@ -160,6 +160,16 @@ export class CharacterRig {
       const buckle = new THREE.Mesh(assets.models.heroBeltBuckle, trimMat);
       buckle.castShadow = true;
       this.hips.add(buckle);
+    }
+
+    // Milestone 11: 1,728-tri 4-panel overlapping gilded mountain-scale hip tassets (kua jia)
+    if (assets?.models.heroTassetPlates) {
+      const tassets = new THREE.Mesh(assets.models.heroTassetPlates, armorMat);
+      tassets.position.set(0, -0.02, 0);
+      tassets.scale.set(p.shoulderScale * 1.02, 1.0, 1.02);
+      tassets.castShadow = true;
+      tassets.receiveShadow = true;
+      this.hips.add(tassets);
     }
 
     // High-poly billowing multi-fold martial war cape (1,932 tris GLB!)

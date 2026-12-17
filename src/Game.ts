@@ -326,8 +326,8 @@ export class MurimGame {
   }
 
   private updateTitleCamera(_dt: number): void {
-    // Dramatic 3/4 front hero portrait: hero faces camera cleanly so sculpted warrior face & armor shine above the select bar
-    this.playerYaw = -0.18 + Math.sin(this.elapsed * 0.42) * 0.22;
+    // Milestone 11: Dramatic asymmetric 3/4 heroic portrait — unobstructed face, hair topknot, fur mantle, pauldrons & angled Jian over the golden river valley
+    this.playerYaw = -0.34 + Math.sin(this.elapsed * 0.32) * 0.12;
     this.playerRig.root.position.copy(this.playerPos);
     this.playerRig.root.rotation.y = this.playerYaw;
     this.playerRig.updateAnimation(this.elapsed, {
@@ -343,14 +343,14 @@ export class MurimGame {
       weapon: this.activeWeapon,
     });
 
-    const camAngle = -0.22 + Math.sin(this.elapsed * 0.16) * 0.12;
+    const camAngle = -0.66 + Math.sin(this.elapsed * 0.14) * 0.08;
     this.camera.position.set(
-      this.playerPos.x + Math.sin(camAngle) * 3.15,
-      this.playerPos.y + 1.56,
-      this.playerPos.z + Math.cos(camAngle) * 3.15
+      this.playerPos.x + Math.sin(camAngle) * 2.68,
+      this.playerPos.y + 1.54,
+      this.playerPos.z + Math.cos(camAngle) * 2.68
     );
-    // Look slightly below eye level so the hero portrait sits prominently above the character select panel
-    this.camera.lookAt(this.playerPos.x, this.playerPos.y + 0.78, this.playerPos.z);
+    // Asymmetric rule-of-thirds portrait framing above the character select card
+    this.camera.lookAt(this.playerPos.x + 0.18, this.playerPos.y + 0.88, this.playerPos.z);
   }
 
   private updateGameplay(dt: number): void {
