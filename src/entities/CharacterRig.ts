@@ -250,21 +250,23 @@ export class CharacterRig {
     skirt.receiveShadow = true;
     this.hips.add(skirt);
 
-    // Crossed martial robe lapel (jiaoling) + gold collar trim
-    const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.42, 0.24), secondaryMat);
-    lapel.position.set(0, 0.29, 0.04);
-    lapel.scale.set(1, 1, 0.75);
-    this.torso.add(lapel);
+    // Crossed martial robe lapel fallback only when sculpted heroTorso GLB is absent (prevents box poke-through!)
+    if (!assets?.models.heroTorso) {
+      const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.42, 0.24), secondaryMat);
+      lapel.position.set(0, 0.29, 0.04);
+      lapel.scale.set(1, 1, 0.75);
+      this.torso.add(lapel);
 
-    const collarL = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.34, 0.04), trimMat);
-    collarL.position.set(-0.07, 0.36, 0.155);
-    collarL.rotation.z = -0.38;
-    this.torso.add(collarL);
+      const collarL = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.34, 0.04), trimMat);
+      collarL.position.set(-0.07, 0.36, 0.155);
+      collarL.rotation.z = -0.38;
+      this.torso.add(collarL);
 
-    const collarR = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.34, 0.04), trimMat);
-    collarR.position.set(0.07, 0.36, 0.155);
-    collarR.rotation.z = 0.38;
-    this.torso.add(collarR);
+      const collarR = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.34, 0.04), trimMat);
+      collarR.position.set(0.07, 0.36, 0.155);
+      collarR.rotation.z = 0.38;
+      this.torso.add(collarR);
+    }
 
     // Sculpted 4-tier Chinese Shanwenjia mountain-pattern scale shoulder pauldrons (1,632 tris GLB)
     for (const side of [-1, 1]) {
@@ -390,12 +392,12 @@ export class CharacterRig {
       this.head.add(hairCap);
     }
 
-    // High dark silk martial neck collar (ling) framing the nape
+    // Low-profile tucked dark-silk collar meeting the sculpted fur mantle (blends naturally, no bright neck ring)
     const neckCollar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.115, 0.145, 0.14, 12),
-      primaryMat
+      new THREE.CylinderGeometry(0.084, 0.104, 0.06, 12),
+      new THREE.MeshStandardMaterial({ color: 0x1b191c, roughness: 0.9, metalness: 0.04 })
     );
-    neckCollar.position.set(0, 0.03, -0.01);
+    neckCollar.position.set(0, -0.01, -0.01);
     this.head.add(neckCollar);
 
     const wearsDouli = p.id === 'tie_cang' && p.shoulderScale < 1.2;
@@ -587,7 +589,21 @@ export class CharacterRig {
     this.sashRight.rotation.x = -clothSway * 0.42 + Math.cos(elapsed * 4.5) * 0.14;
     this.hairRibbon.rotation.x = 0.22 + state.speed * 0.78 + Math.sin(elapsed * 6.5) * 0.16;
     if (state.speed < 0.05 && state.attackType === 'none') {
-      this.torso.position.y = 0.12 + Math.sin(elapsed * 2.6) * 0.014;
+      // Natural contrapposto martial-arts idle posture & rhythmic chest breathing (breaks stiff mannequin symmetry)
+      const breath = Math.sin(elapsed * 2.2);
+      this.torso.position.y = 0.12 + breath * 0.012;
+      this.torso.rotation.y = 0.14 + Math.sin(elapsed * 0.9) * 0.03;
+      this.torso.rotation.x = 0.04 + breath * 0.015;
+      this.head.rotation.y = -0.11 - Math.sin(elapsed * 0.9) * 0.025;
+      this.head.rotation.x = -0.02 + breath * 0.012;
+      this.leftHip.rotation.x = -0.10;
+      this.rightHip.rotation.x = 0.12;
+      this.leftKnee.rotation.x = 0.12;
+      this.rightKnee.rotation.x = 0.08;
+    } else {
+      this.torso.rotation.y = 0;
+      this.head.rotation.y = 0;
+      this.head.rotation.x = 0;
     }
 
     // Default martial arts arms by weapon stance
