@@ -859,6 +859,39 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
   buildStoneLantern(-4, 20);
   buildStoneLantern(-22, 42);
 
+  // Milestone 12: Murim Wooden Martial Training Dummies (Murenzhuang) & Bronze Weapon Rack in Qinghe Courtyard
+  const buildWoodenDummy = (x: number, z: number, yaw: number) => {
+    const dy = getTerrainHeight(x, z);
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.14, 0.9), woodMat);
+    base.position.y = 0.07;
+    g.add(base);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.15, 1.65, 10), woodMat);
+    trunk.position.y = 0.92;
+    trunk.castShadow = true;
+    g.add(trunk);
+    for (const [ay, az, side] of [
+      [1.22, 0.28, -0.09],
+      [1.22, 0.28, 0.09],
+      [0.98, 0.26, 0.0],
+    ]) {
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.04, 0.52, 8), woodMat);
+      arm.rotation.x = Math.PI / 2;
+      arm.position.set(side, ay, az);
+      arm.castShadow = true;
+      g.add(arm);
+    }
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.48, 8), woodMat);
+    leg.rotation.x = Math.PI / 3;
+    leg.position.set(0, 0.42, 0.22);
+    g.add(leg);
+    g.position.set(x, dy, z);
+    g.rotation.y = yaw;
+    scene.add(g);
+  };
+  buildWoodenDummy(-22.2, 22.8, 0.45);
+  buildWoodenDummy(-23.8, 24.4, 0.65);
+
   // Iron-Blood Fortress Boss Courtyard Guardian Lions & Stone Lanterns
   buildGuardianStatue(268, -226, -0.85);
   buildGuardianStatue(256, -236, -0.65);
@@ -895,39 +928,94 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
   fortCourtyard.receiveShadow = true;
   scene.add(fortCourtyard);
 
-  // Milestone 11: Glowing crimson-cinnabar martial ritual seal etched onto the obsidian boss courtyard
+  // Milestone 12: Authentic Chinese Bagua / Taiji Yin-Yang & Eight Trigrams martial array on obsidian boss flagstones
   const sealCanvas = document.createElement('canvas');
   sealCanvas.width = sealCanvas.height = 512;
   const sCtx = sealCanvas.getContext('2d')!;
   sCtx.clearRect(0, 0, 512, 512);
-  sCtx.strokeStyle = 'rgba(220, 48, 28, 0.78)';
-  sCtx.lineWidth = 6;
+  const cx = 256;
+  const cy = 256;
+  // Outer octagonal Bagua border + double concentric cinnabar rings
+  sCtx.strokeStyle = 'rgba(218, 56, 32, 0.82)';
+  sCtx.lineWidth = 5;
   sCtx.beginPath();
-  sCtx.arc(256, 256, 224, 0, Math.PI * 2);
-  sCtx.stroke();
-  sCtx.lineWidth = 3;
-  sCtx.beginPath();
-  sCtx.arc(256, 256, 186, 0, Math.PI * 2);
-  sCtx.stroke();
-  // Octagonal Bagua-inspired martial array lines (original abstract geometric pattern)
-  sCtx.beginPath();
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    const x1 = 256 + Math.cos(a) * 186;
-    const y1 = 256 + Math.sin(a) * 186;
-    const x2 = 256 + Math.cos(a + Math.PI * 0.75) * 186;
-    const y2 = 256 + Math.sin(a + Math.PI * 0.75) * 186;
-    sCtx.moveTo(x1, y1);
-    sCtx.lineTo(x2, y2);
+  for (let i = 0; i <= 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    const x = cx + Math.cos(a) * 238;
+    const y = cy + Math.sin(a) * 238;
+    if (i === 0) sCtx.moveTo(x, y);
+    else sCtx.lineTo(x, y);
   }
   sCtx.stroke();
+
+  sCtx.lineWidth = 3;
+  sCtx.beginPath();
+  sCtx.arc(cx, cy, 206, 0, Math.PI * 2);
+  sCtx.stroke();
+  sCtx.beginPath();
+  sCtx.arc(cx, cy, 134, 0, Math.PI * 2);
+  sCtx.stroke();
+
+  // Eight Trigrams (Bagua: 3-bar yang/yin symbols around the ring)
+  const trigrams = [
+    [1, 1, 1],
+    [0, 1, 1],
+    [1, 0, 1],
+    [0, 0, 1],
+    [1, 1, 0],
+    [0, 1, 0],
+    [1, 0, 0],
+    [0, 0, 0],
+  ];
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    sCtx.save();
+    sCtx.translate(cx + Math.cos(a) * 170, cy + Math.sin(a) * 170);
+    sCtx.rotate(a + Math.PI / 2);
+    sCtx.strokeStyle = 'rgba(232, 168, 72, 0.86)';
+    sCtx.lineWidth = 6;
+    for (let b = 0; b < 3; b++) {
+      const by = (b - 1) * 13;
+      if (trigrams[i][b] === 1) {
+        sCtx.beginPath();
+        sCtx.moveTo(-26, by);
+        sCtx.lineTo(26, by);
+        sCtx.stroke();
+      } else {
+        sCtx.beginPath();
+        sCtx.moveTo(-26, by);
+        sCtx.lineTo(-5, by);
+        sCtx.moveTo(5, by);
+        sCtx.lineTo(26, by);
+        sCtx.stroke();
+      }
+    }
+    sCtx.restore();
+  }
+
+  // Central Taiji Yin-Yang S-curve & opposing dots
+  sCtx.strokeStyle = 'rgba(224, 62, 36, 0.85)';
+  sCtx.lineWidth = 4;
+  sCtx.beginPath();
+  sCtx.arc(cx, cy - 67, 67, -Math.PI / 2, Math.PI / 2);
+  sCtx.arc(cx, cy + 67, 67, -Math.PI / 2, Math.PI / 2, true);
+  sCtx.stroke();
+  sCtx.fillStyle = 'rgba(232, 168, 72, 0.85)';
+  sCtx.beginPath();
+  sCtx.arc(cx, cy - 67, 13, 0, Math.PI * 2);
+  sCtx.fill();
+  sCtx.strokeStyle = 'rgba(224, 62, 36, 0.85)';
+  sCtx.beginPath();
+  sCtx.arc(cx, cy + 67, 13, 0, Math.PI * 2);
+  sCtx.stroke();
+
   const sealTex = new THREE.CanvasTexture(sealCanvas);
   const sealMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(18, 18),
     new THREE.MeshBasicMaterial({
       map: sealTex,
       transparent: true,
-      opacity: 0.62,
+      opacity: 0.58,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })
@@ -1001,11 +1089,41 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
   // ===== 5. WHISPERING BAMBOO SEA — ANCIENT RUINED SHRINE (x≈-245, z≈255) =====
   buildPaifang(-234, 244, -0.75, 9, darkStoneMat);
   const steleY = getTerrainHeight(-248, 258);
-  // Mossy stone shrine dais & ancient bronze censer
+  // Mossy stone shrine dais + visible mossy photogrammetry boulder clusters & stone lantern around the clearing
   const bambooDais = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 9.4, 0.55, 16), templeFloorMat);
   bambooDais.position.set(-244, steleY + 0.06, 254);
   bambooDais.receiveShadow = true;
   scene.add(bambooDais);
+  buildStoneLantern(-237, 252);
+  buildStoneLantern(-246, 246);
+  const mossRockMat = new THREE.MeshStandardMaterial({
+    color: 0x3b4a36,
+    map: assets?.pbr.cliff.map ?? tex.stoneBrick.map,
+    normalMap: assets?.pbr.cliff.normalMap ?? tex.stoneBrick.normalMap,
+    normalScale: new THREE.Vector2(1.2, 1.2),
+    roughness: 0.9,
+  });
+  const boulderSpots: [number, number, number][] = [
+    [-233, 253, 1.35],
+    [-236, 259, 1.1],
+    [-242, 243, 1.45],
+    [-248, 247, 1.25],
+    [-230, 248, 1.15],
+    [-251, 255, 1.55],
+  ];
+  for (const [bx, bz, bs] of boulderSpots) {
+    const by = getTerrainHeight(bx, bz);
+    const rock = new THREE.Mesh(
+      assets?.models.boulderGeo ?? new THREE.DodecahedronGeometry(0.9, 1),
+      assets?.models.boulderMat ?? mossRockMat
+    );
+    rock.position.set(bx, by + 0.25, bz);
+    rock.scale.set(bs, bs * 0.72, bs * 0.92);
+    rock.rotation.set(0.15, bx * 0.4, 0.1);
+    rock.castShadow = true;
+    rock.receiveShadow = true;
+    scene.add(rock);
+  }
   const stele = new THREE.Mesh(new THREE.BoxGeometry(1.8, 6.2, 0.7), darkStoneMat);
   stele.position.set(-248, steleY + 2.9, 258);
   stele.rotation.y = 0.75;

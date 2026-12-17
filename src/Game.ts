@@ -47,6 +47,7 @@ export class MurimGame {
   private mode: 'title' | 'playing' | 'dead' = 'title';
   private preset: CharacterPreset = CHARACTER_PRESETS[0];
   private playerRig: CharacterRig;
+  private friendlyNpcs: { rig: CharacterRig; weapon: WeaponId; phase: number }[] = [];
   private activeWeapon: WeaponId = 'sword';
 
   // Player Physics & Combat State
@@ -194,6 +195,30 @@ export class MurimGame {
     this.playerRig.root.position.copy(this.playerPos);
     this.scene.add(this.playerRig.root);
 
+    // Milestone 12: Visible animated Jianghu NPCs (Elder Shen, Qinghe Watchman, Jade-Mist Temple Disciple)
+    const npcConfigs: {
+      presetIdx: number;
+      weapon: WeaponId;
+      x: number;
+      z: number;
+      yOverride?: number;
+      yaw: number;
+      scale: number;
+    }[] = [
+      { presetIdx: 0, weapon: 'staff', x: -18, z: 34, yaw: 2.5, scale: 1.02 },
+      { presetIdx: 2, weapon: 'sword', x: -24.5, z: 24.5, yaw: 0.75, scale: 0.98 },
+      { presetIdx: 0, weapon: 'sword', x: -214.5, z: -216.5, yOverride: 56.0, yaw: 0.4, scale: 1.0 },
+    ];
+    npcConfigs.forEach((cfg, idx) => {
+      const rig = new CharacterRig(CHARACTER_PRESETS[cfg.presetIdx], cfg.scale);
+      rig.equipWeapon(cfg.weapon);
+      const y = cfg.yOverride ?? getWalkableHeight(cfg.x, cfg.z);
+      rig.root.position.set(cfg.x, y, cfg.z);
+      rig.root.rotation.y = cfg.yaw;
+      this.scene.add(rig.root);
+      this.friendlyNpcs.push({ rig, weapon: cfg.weapon, phase: idx * 1.9 });
+    });
+
     this.hud = new HudController({
       onSelectCharacterPreview: (id) => this.applyCharacterPreset(id),
       onSelectWeaponPreview: (id) => this.equipWeapon(id, false),
@@ -321,6 +346,20 @@ export class MurimGame {
     this.wildlife.update(this.elapsed, dt);
     this.destructibles.update(dt);
     this.vfx.update(dt);
+    for (const npc of this.friendlyNpcs) {
+      npc.rig.updateAnimation(this.elapsed + npc.phase, {
+        speed: 0,
+        sprinting: false,
+        airborne: false,
+        dodging: false,
+        deflecting: false,
+        attackType: 'none',
+        comboStep: 0,
+        attackProgress: 0,
+        hitRecoil: 0,
+        weapon: npc.weapon,
+      });
+    }
 
     this.composer.render();
   }

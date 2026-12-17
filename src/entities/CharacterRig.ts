@@ -101,9 +101,9 @@ export class CharacterRig {
     const faceMat = new THREE.MeshStandardMaterial({
       map: faceMap ?? null,
       normalMap: assets?.pbr.warriorFaceNor ?? null,
-      normalScale: new THREE.Vector2(1.05, 1.05),
-      color: faceMap ? 0xffffff : p.skinColor,
-      roughness: 0.48,
+      normalScale: new THREE.Vector2(1.28, 1.28),
+      color: faceMap ? 0xebded6 : p.skinColor,
+      roughness: 0.44,
       metalness: 0.04,
     });
     const skinMat = new THREE.MeshStandardMaterial({

@@ -117,19 +117,28 @@ export class CombatVFX {
     scene.add(this.trailMesh);
   }
 
+  public clearTrail(): void {
+    this.trailHistoryTip.length = 0;
+    this.trailHistoryBase.length = 0;
+    this.trailMat.opacity = 0;
+    this.trailMesh.visible = false;
+  }
+
   public pushWeaponTrail(tip: THREE.Vector3, base: THREE.Vector3, colorHex: number, active: boolean): void {
     this.trailActive = active;
     if (active) {
       this.trailMat.color.setHex(colorHex);
-      this.trailMat.opacity = 0.62;
+      this.trailMat.opacity = 0.28;
+      // Keep trail narrow toward the blade edge so it reads as a delicate Qi arc, never a flat slab
+      const innerEdge = base.clone().lerp(tip, 0.58);
       this.trailHistoryTip.unshift(tip.clone());
-      this.trailHistoryBase.unshift(base.clone());
+      this.trailHistoryBase.unshift(innerEdge);
       if (this.trailHistoryTip.length > this.trailSegments) {
         this.trailHistoryTip.pop();
         this.trailHistoryBase.pop();
       }
     } else {
-      this.trailMat.opacity = Math.max(0, this.trailMat.opacity - 0.12);
+      this.trailMat.opacity = Math.max(0, this.trailMat.opacity - 0.14);
       if (this.trailMat.opacity <= 0.01) {
         this.trailHistoryTip.length = 0;
         this.trailHistoryBase.length = 0;

@@ -651,6 +651,7 @@ html, body, #app {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  gap: 14px;
   margin-bottom: 8px;
 }
 
