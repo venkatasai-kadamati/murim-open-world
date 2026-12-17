@@ -89,8 +89,8 @@ export class CharacterRig {
       normalMap: assets?.pbr.metal.normalMap ?? null,
       normalScale: new THREE.Vector2(0.85, 0.85),
       roughnessMap: assets?.pbr.metal.roughnessMap ?? null,
-      roughness: 0.34,
-      metalness: 0.84,
+      roughness: 0.48,
+      metalness: 0.58,
     });
     const faceMap =
       p.id === 'lin_xuan'
@@ -101,10 +101,10 @@ export class CharacterRig {
     const faceMat = new THREE.MeshStandardMaterial({
       map: faceMap ?? null,
       normalMap: assets?.pbr.warriorFaceNor ?? null,
-      normalScale: new THREE.Vector2(1.28, 1.28),
-      color: faceMap ? 0xebded6 : p.skinColor,
-      roughness: 0.44,
-      metalness: 0.04,
+      normalScale: new THREE.Vector2(1.45, 1.45),
+      color: faceMap ? 0xcab4a5 : p.skinColor,
+      roughness: 0.78,
+      metalness: 0.02,
     });
     const skinMat = new THREE.MeshStandardMaterial({
       color: p.skinColor,
@@ -172,23 +172,23 @@ export class CharacterRig {
       this.hips.add(tassets);
     }
 
-    // High-poly billowing multi-fold martial war cape (1,932 tris GLB!)
-    const capeMat = isBoss
-      ? new THREE.MeshStandardMaterial({
-          color: 0x6e1414,
-          map: assets?.pbr.brocadeDiff ?? null,
-          normalMap: assets?.pbr.brocadeNor ?? null,
-          roughness: 0.78,
-          side: THREE.DoubleSide,
-        })
-      : new THREE.MeshStandardMaterial({
-          color: p.secondaryColor,
-          map: assets?.pbr.brocadeDiff ?? null,
-          normalMap: assets?.pbr.brocadeNor ?? null,
-          normalScale: new THREE.Vector2(0.75, 0.75),
-          roughness: 0.76,
-          side: THREE.DoubleSide,
-        });
+    // High-poly billowing multi-fold martial war cape (1,932 tris GLB — rich dark-dyed brocade, never blown-out white)
+    const capeColor = isBoss
+      ? 0x6e1414
+      : p.id === 'lin_xuan' || p.secondaryColor >= 0xb8c4d0
+        ? 0x243347
+        : p.id === 'su_ling'
+          ? 0x4b1a22
+          : 0x3b3129;
+    const capeMat = new THREE.MeshStandardMaterial({
+      color: capeColor,
+      map: assets?.pbr.brocadeDiff ?? null,
+      normalMap: assets?.pbr.brocadeNor ?? null,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughness: 0.88,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    });
     this.cloakPanel = new THREE.Mesh(
       assets?.models.heroCape ?? new THREE.BoxGeometry(isBoss ? 0.56 : 0.44, isBoss ? 0.82 : 0.7, 0.04),
       capeMat
@@ -398,28 +398,30 @@ export class CharacterRig {
     neckCollar.position.set(0, 0.03, -0.01);
     this.head.add(neckCollar);
 
+    const wearsDouli = p.id === 'tie_cang' && p.shoulderScale < 1.2;
+
     const topknot = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.11, 8), hairMat);
     topknot.position.set(0, 0.36, -0.02);
-    this.head.add(topknot);
+    if (!wearsDouli) this.head.add(topknot);
 
     const crownPin = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.014, 6, 12), trimMat);
     crownPin.rotation.x = Math.PI / 2;
     crownPin.position.set(0, 0.34, -0.02);
-    this.head.add(crownPin);
+    if (!wearsDouli) this.head.add(crownPin);
 
     this.hairRibbon = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.44, 0.015), trimMat);
     this.hairRibbon.position.set(0, 0.14, -0.17);
-    this.head.add(this.hairRibbon);
+    if (!wearsDouli) this.head.add(this.hairRibbon);
 
     // Iconic 28-rib woven bamboo Jianghu hat (1,632-tri douli_woven_sculpt.glb)
-    if (p.id === 'tie_cang' && p.shoulderScale < 1.2) {
+    if (wearsDouli) {
       const hatMat = new THREE.MeshStandardMaterial({
-        color: 0x7a5f3c,
+        color: 0x5d472c,
         map: assets?.pbr.wood.map ?? tex.silkBrocade.map,
         normalMap: assets?.pbr.wood.normalMap ?? tex.silkBrocade.normalMap,
         normalScale: new THREE.Vector2(1.1, 1.1),
-        roughness: 0.86,
-        metalness: 0.04,
+        roughness: 0.92,
+        metalness: 0.02,
         side: THREE.DoubleSide,
       });
       const douliGeo = assets?.models.douliWoven ?? new THREE.ConeGeometry(0.49, 0.22, 18);
@@ -575,12 +577,12 @@ export class CharacterRig {
       this.torso.rotation.x = state.speed * (state.sprinting ? 0.26 : 0.12);
     }
 
-    // Dynamic wind-gust cloth, cape ripple & martial breathing secondary motion
-    const windGust = Math.sin(elapsed * 2.1) * 0.06 + Math.sin(elapsed * 5.4) * 0.05;
-    const attackBillow = state.attackType !== 'none' ? Math.sin(state.attackProgress * Math.PI) * 0.34 : 0;
-    const clothSway = 0.14 + state.speed * 0.52 + windGust + attackBillow;
+    // Dynamic heavy-silk cloth drape & martial breathing secondary motion (never tilts out like a stiff plank)
+    const windGust = Math.sin(elapsed * 2.1) * 0.03 + Math.sin(elapsed * 5.4) * 0.025;
+    const attackBillow = state.attackType !== 'none' ? Math.sin(state.attackProgress * Math.PI) * 0.14 : 0;
+    const clothSway = 0.04 + state.speed * 0.16 + windGust + attackBillow;
     this.cloakPanel.rotation.x = clothSway;
-    this.cloakPanel.rotation.z = Math.sin(elapsed * 3.1) * (0.04 + state.speed * 0.08);
+    this.cloakPanel.rotation.z = Math.sin(elapsed * 3.1) * (0.025 + state.speed * 0.04);
     this.sashLeft.rotation.x = -clothSway * 0.42 + Math.sin(elapsed * 4.5) * 0.14;
     this.sashRight.rotation.x = -clothSway * 0.42 + Math.cos(elapsed * 4.5) * 0.14;
     this.hairRibbon.rotation.x = 0.22 + state.speed * 0.78 + Math.sin(elapsed * 6.5) * 0.16;

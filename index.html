@@ -11,8 +11,14 @@
     <div id="app">
       <canvas id="game-canvas"></canvas>
 
-      <!-- Title & Character Select Overlay -->
-      <div id="title-screen" class="screen-overlay">
+      <!-- Initial Dark-Silk Loading Curtain (hides until HDRI, PBR textures & GLBs are ready) -->
+      <div id="loading-curtain" style="position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0a0c10;color:#e6c67c;font-family:Georgia,serif;letter-spacing:0.22em;">
+        <div style="font-size:28px;margin-bottom:10px;">武林</div>
+        <div style="font-size:13px;opacity:0.85;">ENTERING CLOUD-SPLIT PEAKS...</div>
+      </div>
+
+      <!-- Title & Character Select Overlay (hidden until hero & cards are populated) -->
+      <div id="title-screen" class="screen-overlay hidden">
         <div class="title-vignette"></div>
         <div class="title-header">
           <div class="title-seal">武林</div>

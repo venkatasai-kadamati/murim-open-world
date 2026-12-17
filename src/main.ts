@@ -11,4 +11,6 @@ window.addEventListener('DOMContentLoaded', async () => {
   });
   await preloadGameAssets(renderer);
   new MurimGame(renderer);
+  const curtain = document.getElementById('loading-curtain');
+  if (curtain) curtain.remove();
 });

@@ -1094,32 +1094,41 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
   bambooDais.position.set(-244, steleY + 0.06, 254);
   bambooDais.receiveShadow = true;
   scene.add(bambooDais);
-  buildStoneLantern(-237, 252);
+  buildStoneLantern(-234.5, 246.5);
   buildStoneLantern(-246, 246);
+  // Sculpted tall craggy mossy karst boulders around the Whispering Bamboo Sea clearing (never flat rock chips)
   const mossRockMat = new THREE.MeshStandardMaterial({
-    color: 0x3b4a36,
+    color: 0x42523d,
     map: assets?.pbr.cliff.map ?? tex.stoneBrick.map,
     normalMap: assets?.pbr.cliff.normalMap ?? tex.stoneBrick.normalMap,
-    normalScale: new THREE.Vector2(1.2, 1.2),
+    normalScale: new THREE.Vector2(1.35, 1.35),
     roughness: 0.9,
+    metalness: 0.04,
   });
-  const boulderSpots: [number, number, number][] = [
-    [-233, 253, 1.35],
-    [-236, 259, 1.1],
-    [-242, 243, 1.45],
-    [-248, 247, 1.25],
-    [-230, 248, 1.15],
-    [-251, 255, 1.55],
+  const karstGeo = new THREE.DodecahedronGeometry(1.05, 2);
+  const kPos = karstGeo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < kPos.count; i++) {
+    const vx = kPos.getX(i);
+    const vy = kPos.getY(i);
+    const vz = kPos.getZ(i);
+    const n = 0.82 + 0.28 * Math.sin(vx * 3.1 + vy * 2.4) * Math.cos(vz * 2.7 - vy * 1.9);
+    kPos.setXYZ(i, vx * n, vy * n * (vy > 0 ? 1.18 : 0.72), vz * n);
+  }
+  karstGeo.computeVertexNormals();
+  const boulderSpots: [number, number, number, number][] = [
+    [-233, 253, 1.25, 1.45],
+    [-236, 259, 1.05, 1.25],
+    [-242, 243, 1.35, 1.55],
+    [-248, 247, 1.15, 1.35],
+    [-230, 248, 1.1, 1.2],
+    [-251, 255, 1.45, 1.65],
   ];
-  for (const [bx, bz, bs] of boulderSpots) {
+  for (const [bx, bz, sx, sy] of boulderSpots) {
     const by = getTerrainHeight(bx, bz);
-    const rock = new THREE.Mesh(
-      assets?.models.boulderGeo ?? new THREE.DodecahedronGeometry(0.9, 1),
-      assets?.models.boulderMat ?? mossRockMat
-    );
-    rock.position.set(bx, by + 0.25, bz);
-    rock.scale.set(bs, bs * 0.72, bs * 0.92);
-    rock.rotation.set(0.15, bx * 0.4, 0.1);
+    const rock = new THREE.Mesh(karstGeo, mossRockMat);
+    rock.position.set(bx, by + sy * 0.42, bz);
+    rock.scale.set(sx, sy, sx * 0.9);
+    rock.rotation.set(0.08, bx * 0.6, 0.06);
     rock.castShadow = true;
     rock.receiveShadow = true;
     scene.add(rock);

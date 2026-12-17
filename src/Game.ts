@@ -95,7 +95,7 @@ export class MurimGame {
   private elapsed = 0;
   private fpsAccum = 0;
   private fpsFrames = 0;
-  private timePresets: TimePreset[] = ['golden', 'mist', 'dusk'];
+  private timePresets: TimePreset[] = ['golden', 'mist', 'dusk', 'rain'];
   private timePresetIdx = 0;
   private shrineIdx = 0;
   private readonly shrines = [
@@ -403,7 +403,14 @@ export class MurimGame {
       this.timePresetIdx = (this.timePresetIdx + 1) % this.timePresets.length;
       const preset = this.timePresets[this.timePresetIdx];
       this.env.setTimePreset(preset);
-      const label = preset === 'golden' ? 'GOLDEN HOUR' : preset === 'mist' ? 'JADE MIST MORNING' : 'CRIMSON DUSK';
+      const label =
+        preset === 'golden'
+          ? 'GOLDEN HOUR'
+          : preset === 'mist'
+            ? 'JADE MIST MORNING'
+            : preset === 'dusk'
+              ? 'CRIMSON DUSK'
+              : 'MONSOON RAIN & MIST';
       this.hud.showCallout(label);
     }
 

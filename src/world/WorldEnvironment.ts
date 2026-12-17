@@ -12,7 +12,7 @@ import {
 import { getTextureLibrary } from '../textures/ProceduralTextures';
 import { getLoadedAssets } from '../assets/AssetLibrary';
 
-export type TimePreset = 'golden' | 'mist' | 'dusk';
+export type TimePreset = 'golden' | 'mist' | 'dusk' | 'rain';
 
 export interface WorldEnvironmentHandle {
   sunLight: THREE.DirectionalLight;
@@ -422,7 +422,28 @@ export function createWorldEnvironment(
     scene.add(g);
   }
 
-  // ===== 7. Atmospheric Time-of-Day Presets =====
+  // ===== 7. Atmospheric Time-of-Day & Monsoon Rain Weather =====
+  const rainCount = 1400;
+  const rainPositions = new Float32Array(rainCount * 6);
+  const rainSeeds = new Float32Array(rainCount * 3);
+  for (let i = 0; i < rainCount; i++) {
+    rainSeeds[i * 3 + 0] = (Math.random() - 0.5) * 46;
+    rainSeeds[i * 3 + 1] = Math.random() * 24;
+    rainSeeds[i * 3 + 2] = (Math.random() - 0.5) * 46;
+  }
+  const rainGeo = new THREE.BufferGeometry();
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
+  const rainMat = new THREE.LineBasicMaterial({
+    color: 0xcbdbe6,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+  });
+  const rainLines = new THREE.LineSegments(rainGeo, rainMat);
+  rainLines.frustumCulled = false;
+  rainLines.visible = false;
+  scene.add(rainLines);
+
   let currentPreset: TimePreset = 'golden';
   const sunDirection = new THREE.Vector3();
   let envRT: THREE.WebGLRenderTarget | null = null;
@@ -461,6 +482,22 @@ export function createWorldEnvironment(
       hemiLight.intensity = 0.65;
       scene.fog = new THREE.FogExp2(0x95a5ab, 0.00185);
       mistMat.opacity = 0.54;
+    } else if (preset === 'rain') {
+      // Stormy Monsoon Rain & Mountain Mist
+      elevation = 22;
+      azimuth = 135;
+      uniforms['turbidity'].value = 11.0;
+      uniforms['rayleigh'].value = 1.2;
+      uniforms['mieCoefficient'].value = 0.008;
+      uniforms['mieDirectionalG'].value = 0.72;
+      sunLight.color.setHex(0xb4c6d4);
+      sunLight.intensity = 2.15;
+      hemiLight.color.setHex(0x889fae);
+      hemiLight.groundColor.setHex(0x1b2420);
+      hemiLight.intensity = 0.74;
+      scene.fog = new THREE.FogExp2(0x6d7d86, 0.0024);
+      mistMat.opacity = 0.68;
+      rainLines.visible = true;
     } else {
       // Crimson Dusk
       elevation = 6.5;
@@ -477,6 +514,7 @@ export function createWorldEnvironment(
       scene.fog = new THREE.FogExp2(0x6b4f45, 0.00175);
       mistMat.opacity = 0.34;
     }
+    if (preset !== 'rain') rainLines.visible = false;
 
     const phi = THREE.MathUtils.degToRad(90 - elevation);
     const theta = THREE.MathUtils.degToRad(azimuth);
@@ -505,8 +543,8 @@ export function createWorldEnvironment(
       sky.visible = false;
       scene.environment = assets.hdriEnvMap;
       scene.background = assets.hdriBgMap;
-      scene.environmentIntensity = preset === 'dusk' ? 0.72 : preset === 'mist' ? 0.92 : 0.88;
-      scene.backgroundIntensity = preset === 'dusk' ? 0.78 : preset === 'mist' ? 1.05 : 0.95;
+      scene.environmentIntensity = preset === 'rain' ? 0.68 : preset === 'dusk' ? 0.72 : preset === 'mist' ? 0.92 : 0.88;
+      scene.backgroundIntensity = preset === 'rain' ? 0.62 : preset === 'dusk' ? 0.78 : preset === 'mist' ? 1.05 : 0.95;
     } else {
       sky.visible = true;
       if (envRT) envRT.dispose();
@@ -534,6 +572,26 @@ export function createWorldEnvironment(
     for (let i = 0; i < mistPlanes.length; i++) {
       const m = mistPlanes[i];
       m.position.x = m.userData.baseX + Math.sin(elapsed * 0.05 * m.userData.speed + m.userData.phase) * 28;
+    }
+
+    if (rainLines.visible) {
+      const arr = (rainGeo.attributes.position as THREE.BufferAttribute).array as Float32Array;
+      const fall = elapsed * 24;
+      for (let i = 0; i < rainCount; i++) {
+        const sx = rainSeeds[i * 3 + 0];
+        const sy = ((rainSeeds[i * 3 + 1] - fall) % 24 + 24) % 24;
+        const sz = rainSeeds[i * 3 + 2];
+        const x = playerPos.x + sx;
+        const y = playerPos.y + sy - 2.0;
+        const z = playerPos.z + sz;
+        arr[i * 6 + 0] = x;
+        arr[i * 6 + 1] = y;
+        arr[i * 6 + 2] = z;
+        arr[i * 6 + 3] = x - 0.14;
+        arr[i * 6 + 4] = y - 0.78;
+        arr[i * 6 + 5] = z - 0.06;
+      }
+      rainGeo.attributes.position.needsUpdate = true;
     }
   }
 
