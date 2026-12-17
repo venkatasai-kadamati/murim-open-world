@@ -993,20 +993,20 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
     sCtx.restore();
   }
 
-  // Central Taiji Yin-Yang S-curve & opposing dots
-  sCtx.strokeStyle = 'rgba(224, 62, 36, 0.85)';
+  // Central Taiji Yin-Yang S-curve & subtle etched opposing rings (no bright pale ground dot)
+  sCtx.strokeStyle = 'rgba(218, 62, 36, 0.72)';
   sCtx.lineWidth = 4;
   sCtx.beginPath();
   sCtx.arc(cx, cy - 67, 67, -Math.PI / 2, Math.PI / 2);
   sCtx.arc(cx, cy + 67, 67, -Math.PI / 2, Math.PI / 2, true);
   sCtx.stroke();
-  sCtx.fillStyle = 'rgba(232, 168, 72, 0.85)';
+  sCtx.strokeStyle = 'rgba(218, 96, 48, 0.52)';
+  sCtx.lineWidth = 3;
   sCtx.beginPath();
-  sCtx.arc(cx, cy - 67, 13, 0, Math.PI * 2);
-  sCtx.fill();
-  sCtx.strokeStyle = 'rgba(224, 62, 36, 0.85)';
+  sCtx.arc(cx, cy - 67, 9, 0, Math.PI * 2);
+  sCtx.stroke();
   sCtx.beginPath();
-  sCtx.arc(cx, cy + 67, 13, 0, Math.PI * 2);
+  sCtx.arc(cx, cy + 67, 9, 0, Math.PI * 2);
   sCtx.stroke();
 
   const sealTex = new THREE.CanvasTexture(sealCanvas);
@@ -1139,18 +1139,26 @@ export function createWorldLandmarks(scene: THREE.Scene): WorldLandmarksHandle {
   stele.castShadow = true;
   scene.add(stele);
 
-  const jadeGlowMat = new THREE.MeshStandardMaterial({
-    color: 0x62f0c8,
-    emissive: new THREE.Color(0x2cd4a4),
-    emissiveIntensity: 2.5,
+  // Weathered carved dark-jade inscription tablet (subtle ancient moss relief, never a neon vertical strip)
+  const jadeCarvedMat = new THREE.MeshStandardMaterial({
+    color: 0x384d42,
+    map: assets?.pbr.stone.map ?? tex.stoneBrick.map,
+    normalMap: assets?.pbr.stone.normalMap ?? tex.stoneBrick.normalMap,
+    normalScale: new THREE.Vector2(1.1, 1.1),
+    roughness: 0.88,
+    metalness: 0.06,
+    emissive: new THREE.Color(0x162b22),
+    emissiveIntensity: 0.14,
   });
-  const runeStrip = new THREE.Mesh(new THREE.BoxGeometry(0.28, 4.4, 0.76), jadeGlowMat);
-  runeStrip.position.set(-248, steleY + 3.1, 258);
-  runeStrip.rotation.y = 0.75;
-  scene.add(runeStrip);
+  const carvedTablet = new THREE.Mesh(new THREE.BoxGeometry(1.12, 4.2, 0.74), jadeCarvedMat);
+  carvedTablet.position.set(-248, steleY + 3.05, 258);
+  carvedTablet.rotation.y = 0.75;
+  carvedTablet.castShadow = true;
+  carvedTablet.receiveShadow = true;
+  scene.add(carvedTablet);
 
-  const shrineLight = new THREE.PointLight(0x52e6bc, 16, 22, 1.8);
-  shrineLight.position.set(-248, steleY + 4.2, 258);
+  const shrineLight = new THREE.PointLight(0x8fb8a2, 6, 16, 1.8);
+  shrineLight.position.set(-248, steleY + 4.0, 258);
   scene.add(shrineLight);
 
   interactables.push({

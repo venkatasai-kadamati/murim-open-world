@@ -388,12 +388,12 @@ export function createWorldEnvironment(
     mistPlanes.push(m);
   }
 
-  // ===== 6b. Volumetric Sunbeam God-Ray Light Shafts =====
+  // ===== 6b. Soft Volumetric Sunbeam God-Ray Light Shafts =====
   const godRayMat = new THREE.MeshBasicMaterial({
     map: tex.godRay,
     color: 0xffe2a8,
     transparent: true,
-    opacity: 0.56,
+    opacity: 0.22,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,
@@ -408,8 +408,8 @@ export function createWorldEnvironment(
     // Whispering Bamboo Sea shrine shafts
     { x: -234, y: 24, z: 234, w: 16, h: 50, ry: 0.5 },
     { x: -248, y: 26, z: 246, w: 18, h: 52, ry: -0.25 },
-    // Iron-Blood Fortress crimson dusk shafts
-    { x: 258, y: 60, z: -222, w: 20, h: 54, ry: 0.35 },
+    // Iron-Blood Fortress background ridge shaft (kept behind the keep so it never splits the boss frame)
+    { x: 286, y: 68, z: -248, w: 20, h: 54, ry: 0.35 },
   ];
   for (const rc of rayConfigs) {
     const g = new THREE.Group();
