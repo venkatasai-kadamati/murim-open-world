@@ -314,8 +314,14 @@ export class CharacterRig {
     this.head.position.y = 0.6;
     this.torso.add(this.head);
 
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.08, 0.1, 8), skinMat);
-    neck.position.y = 0.04;
+    // Shaded skin neck matching under-chin AO (never a glowing pale ring!)
+    const neckMat = new THREE.MeshStandardMaterial({
+      color: isBoss ? 0x1d1618 : 0x7c5a4a,
+      roughness: 0.88,
+      metalness: 0.02,
+    });
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.078, 0.1, 10), neckMat);
+    neck.position.y = 0.03;
     this.head.add(neck);
 
     const skullGeo = assets?.models.heroHead ?? new THREE.SphereGeometry(0.145, 14, 12);
